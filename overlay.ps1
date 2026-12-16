@@ -61,11 +61,17 @@ public static class OcNative {
 } catch { $script:HasNative = $false }
 
 # ---------------------------------------------------------------- paths / settings
-$script:ConfigDir    = Join-Path $env:USERPROFILE '.config\opencode'
-$script:SettingsPath = Join-Path $PSScriptRoot 'overlay.settings.json'
-$script:StatePath    = Join-Path $PSScriptRoot 'overlay.state.json'
-$script:BaseUrl      = 'http://127.0.0.1:28894'
-$script:Auth         = $null
+$script:ConfigDir     = Join-Path $env:USERPROFILE '.config\opencode'
+$script:SettingsPath  = Join-Path $PSScriptRoot 'overlay.settings.json'
+$script:StatePath     = Join-Path $PSScriptRoot 'overlay.state.json'
+$script:DefaultBaseUrl = 'http://127.0.0.1:28894'
+$script:BaseUrl       = $script:DefaultBaseUrl
+$script:Auth          = $null
+$script:OpenCodeExe   = $null
+$script:OpenCodeChecked = $false
+$script:OpenCodeCliNote = ''
+$script:LastServiceRead = [DateTime]::MinValue
+$script:ServerNote    = ''
 
 $script:Settings = [ordered]@{
   left      = $null
@@ -88,17 +94,73 @@ function Save-Settings {
 }
 
 # ---------------------------------------------------------------- server / auth
-function Resolve-Server {
+# Acepta SOLO URLs loopback http(s) con puerto numérico, sin userinfo/path/query/fragment.
+# Se usa como destino del header Authorization (Basic con la password de service.json).
+function Test-LoopbackBaseUrl([string]$u) {
+  if (-not $u) { return $null }
+  $m = [regex]::Match($u, '^(https?)://(127\.0\.0\.1|localhost|\[::1\]):(\d{1,5})/?$')
+  if (-not $m.Success) { return $null }
+  $port = 0
+  if (-not [int]::TryParse($m.Groups[3].Value, [ref]$port)) { return $null }
+  if ($port -lt 1 -or $port -gt 65535) { return $null }
+  return "$($m.Groups[1].Value)://$($m.Groups[2].Value):$port"
+}
+
+function Find-OpenCodeCli {
+  if ($script:OpenCodeChecked) { return $script:OpenCodeExe }
+  $script:OpenCodeChecked = $true
   try {
-    $info = & opencode api get /api/info 2>$null | Out-String | ConvertFrom-Json
-    if ($info.urls -and $info.urls.Count -gt 0) { $script:BaseUrl = $info.urls[0] }
+    $cmd = Get-Command opencode -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($cmd -and $cmd.Source) { $script:OpenCodeExe = [string]$cmd.Source }
   } catch { }
+  if (-not $script:OpenCodeExe) { $script:OpenCodeCliNote = 'opencode CLI no está en PATH' }
+  return $script:OpenCodeExe
+}
+
+function Read-ServiceAuth {
+  $script:LastServiceRead = Get-Date
   try {
     $svc = Get-Content (Join-Path $script:ConfigDir 'service.json') -Raw -ErrorAction Stop | ConvertFrom-Json
     if ($svc.password) {
       $script:Auth = 'Basic ' + [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes("opencode:$($svc.password)"))
+      $script:ServerNote = ''
+    } else {
+      $script:Auth = $null
+      $script:ServerNote = 'service.json sin password'
     }
-  } catch { }
+  } catch {
+    $script:Auth = $null
+    $script:ServerNote = 'falta service.json'
+  }
+}
+
+function Set-ServerFromInfo($info) {
+  if ($null -eq $info) { return $false }
+  $urls = @($info.urls)
+  if ($urls.Count -lt 1) { return $false }
+  $valid = Test-LoopbackBaseUrl ([string]$urls[0])
+  if (-not $valid) { return $false }
+  $script:BaseUrl = $valid
+  return $true
+}
+
+function Resolve-Server {
+  Read-ServiceAuth
+  $resolved = $false
+  $exe = Find-OpenCodeCli
+  if ($exe) {
+    try {
+      $info = & $exe api get /api/info 2>$null | Out-String | ConvertFrom-Json
+      $resolved = Set-ServerFromInfo $info
+    } catch { }
+  }
+  # si no hay CLI en PATH (o falló), leer /api/info por HTTP contra la URL loopback actual
+  if (-not $resolved -and $script:Auth) {
+    try {
+      $info = Invoke-RestMethod -Uri ($script:BaseUrl + '/api/info') -Headers @{ Authorization = $script:Auth } -TimeoutSec 4
+      [void](Set-ServerFromInfo $info)
+    } catch { }
+  }
 }
 Resolve-Server
 
@@ -207,13 +269,13 @@ $xaml = @'
           <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <TextBlock Grid.Row="0" Grid.Column="0" Text="Sesión" FontSize="11" Foreground="#8CFFFFFF" Margin="0,0,0,6"/>
+        <TextBlock x:Name="LabelSession" Grid.Row="0" Grid.Column="0" Text="Sesión" FontSize="11" Foreground="#8CFFFFFF" Margin="0,0,0,6"/>
         <TextBlock x:Name="SessionTokens" Grid.Row="0" Grid.Column="1" Text="—" FontSize="11.5"
                    FontFamily="Cascadia Mono, Consolas" Foreground="#F2FFFFFF" HorizontalAlignment="Right" Margin="0,0,12,6"/>
         <TextBlock x:Name="SessionCost" Grid.Row="0" Grid.Column="2" Text="—" FontSize="11"
                    FontFamily="Cascadia Mono, Consolas" Foreground="#66FFFFFF" Width="54" TextAlignment="Right" Margin="0,0,0,6"/>
 
-        <TextBlock Grid.Row="1" Grid.Column="0" Text="Hoy" FontSize="11" Foreground="#8CFFFFFF"/>
+        <TextBlock x:Name="LabelToday" Grid.Row="1" Grid.Column="0" Text="Hoy" FontSize="11" Foreground="#8CFFFFFF"/>
         <TextBlock x:Name="TodayTokens" Grid.Row="1" Grid.Column="1" Text="—" FontSize="11.5"
                    FontFamily="Cascadia Mono, Consolas" Foreground="#F2FFFFFF" HorizontalAlignment="Right" Margin="0,0,12,0"/>
         <TextBlock x:Name="TodayCost" Grid.Row="1" Grid.Column="2" Text="—" FontSize="11"
@@ -222,7 +284,7 @@ $xaml = @'
 
       <Border x:Name="Sep" Height="1" Background="#1AFFFFFF" Margin="0,10,0,0"/>
 
-      <TextBlock Text="PLAN GO" FontSize="8.5" Foreground="#4DFFFFFF" Margin="0,9,0,6"/>
+      <TextBlock x:Name="GoTitle" Text="PLAN GO" FontSize="8.5" Foreground="#4DFFFFFF" Margin="0,9,0,6"/>
 
       <StackPanel x:Name="Meters">
         <Grid Margin="0,0,0,7">
@@ -309,6 +371,17 @@ $Sep           = $win.FindName('Sep')
 $Meters        = $win.FindName('Meters')
 $Footnote      = $win.FindName('Footnote')
 $Details       = $win.FindName('Details')
+$LabelSession  = $win.FindName('LabelSession')
+$LabelToday    = $win.FindName('LabelToday')
+$GoTitle       = $win.FindName('GoTitle')
+
+# Rótulos de fuente (mejora #3): qué mide cada bloque y qué NO incluye
+$tipSession = 'Sesiones registradas por el server local de OpenCode. El uso por API (p. ej. Hermes con OPENCODE_GO_API_KEY) no aparece acá.'
+$tipToday   = 'Acumulado del día en el server local de OpenCode (00:00 local -> ahora). El uso por API (p. ej. Hermes con OPENCODE_GO_API_KEY) no se incluye.'
+$tipGo      = 'Límites del plan Go (fuente: server local de OpenCode / API de Go).'
+foreach ($el in @($LabelSession, $SessionTokens, $SessionCost)) { $el.ToolTip = $tipSession }
+foreach ($el in @($LabelToday, $TodayTokens, $TodayCost)) { $el.ToolTip = $tipToday }
+foreach ($el in @($GoTitle, $Meters)) { $el.ToolTip = $tipGo }
 
 $script:Bars   = @{ rolling = $win.FindName('BarRolling'); weekly = $win.FindName('BarWeekly'); monthly = $win.FindName('BarMonthly') }
 $script:Tracks = @{ rolling = $win.FindName('TrackRolling'); weekly = $win.FindName('TrackWeekly'); monthly = $win.FindName('TrackMonthly') }
@@ -364,6 +437,12 @@ $script:Go        = $null
 $script:GoKey     = $null
 $script:GoTask    = $null
 $script:GoClient  = $null
+$script:GoApiSource = $null
+$script:GoSource  = 'none'       # local | credential | env | none
+$script:GoState   = 'loading'    # loading | ok | no-plan | no-cred | rejected | net-error | unsupported
+$script:GoShort   = ''
+$script:GoShortLong = ''
+$script:TodayNote = ' '
 $script:LastGo    = [DateTime]::MinValue
 $script:GoFails   = 0
 $script:Busy      = $false
@@ -383,12 +462,17 @@ $script:TodayBaseSessionTokens = 0
 $script:TodayBaseSessionCost   = 0
 
 # ---------------------------------------------------------------- ui helpers
+function Get-OfflineReason {
+  if ($script:ServerNote) { return $script:ServerNote }
+  if ($script:OpenCodeCliNote) { return $script:OpenCodeCliNote }
+  return 'OpenCode no responde'
+}
 function Set-Online([bool]$on) {
   $script:Online = $on
   if (-not $on) {
     $StatusText.Text = 'sin conexión'
     $StatusDot.Fill = Brush ([Windows.Media.Color]::FromRgb(0xF1, 0x5B, 0x5B))
-    $ModelText.Text = 'OpenCode no responde'
+    $ModelText.Text = Get-OfflineReason
     Stop-Pulse $StatusDot
     $AvatarBlob.Opacity = 0.35
   }
@@ -410,6 +494,50 @@ function Set-Status {
     Stop-Pulse $StatusDot
   }
 }
+function Get-GoStateTexts {
+  # Devuelve @(texto corto para Footnote, texto largo para tooltip)
+  switch ($script:GoState) {
+    'loading'   { return @('Plan Go: consultando…', 'Plan Go: consultando los límites Go…') }
+    'no-plan'   { return @('Plan Go: este workspace no tiene plan Go', 'Plan Go: este workspace de OpenCode no tiene plan Go.') }
+    'no-cred'   {
+      if ($script:GoSource -eq 'none') {
+        return @('Plan Go: sin credencial', 'Plan Go: sin credencial — en OpenCode: /connect → OpenCode Go, o definí OPENCODE_GO_API_KEY')
+      }
+      return @('Plan Go: sin credencial', 'Plan Go: sin credencial para consultar los límites Go.')
+    }
+    'rejected'  {
+      $src = 'credencial'
+      if ($script:GoSource -eq 'credential') { $src = 'credencial opencode-go' }
+      elseif ($script:GoSource -eq 'env') { $src = 'OPENCODE_GO_API_KEY' }
+      return @('Plan Go: credencial rechazada', "Plan Go: credencial rechazada ($src) — 401/403")
+    }
+    'net-error' { return @('Plan Go: sin conexión con opencode.ai', 'Plan Go: sin conexión con opencode.ai (2 o más fallos)') }
+    'unsupported' { return @('Plan Go: endpoint local no disponible', 'Plan Go: endpoint local no disponible — /api/experimental/usage/limits devolvió 404 (versión de OpenCode)') }
+    default     { return @('', '') }
+  }
+}
+function Update-Footnote {
+  if ($script:GoShort) {
+    $Footnote.Text = $script:GoShort
+    $Footnote.ToolTip = if ($script:GoShortLong) { $script:GoShortLong } else { $null }
+  } else {
+    $Footnote.Text = $script:TodayNote
+    $Footnote.ToolTip = $null
+  }
+}
+function Update-GoUi {
+  $t = Get-GoStateTexts
+  if ($script:GoState -eq 'ok') {
+    $script:GoShort = ''; $script:GoShortLong = ''
+  } else {
+    $script:GoShort = [string]$t[0]; $script:GoShortLong = [string]$t[1]
+  }
+  $goTip = $tipGo
+  if ($script:GoShortLong) { $goTip = $tipGo + [Environment]::NewLine + $script:GoShortLong }
+  $GoTitle.ToolTip = $goTip
+  $Meters.ToolTip = $goTip
+  Update-Footnote
+}
 function Set-Meter([string]$kind, $meter) {
   $bar   = $script:Bars[$kind]
   $pctT  = $script:Pcts[$kind]
@@ -417,6 +545,8 @@ function Set-Meter([string]$kind, $meter) {
   $track = $script:Tracks[$kind]
   if ($null -eq $meter) {
     $pctT.Text = '—'; $rstT.Text = ''; $bar.Width = 0
+    $pctT.Foreground = Brush ([Windows.Media.Color]::FromArgb(0xF2, 0xFF, 0xFF, 0xFF))
+    $bar.Background = Brush ([Windows.Media.Color]::FromRgb(0x2F, 0xC5, 0x8A))
     return
   }
   $pct = [double]$meter.percent
@@ -430,10 +560,16 @@ function Set-Meter([string]$kind, $meter) {
   if ($pct -gt 0 -and $w -lt 2) { $w = 2 }
   $bar.Width = $w
 }
+function Reset-AvatarColors {
+  $AvatarBlob.Fill = Brush ([Windows.Media.Color]::FromRgb(0x2F, 0xC5, 0x8A))
+  $AvatarRing.Stroke = Brush ([Windows.Media.Color]::FromArgb(0x55, 0x2F, 0xC5, 0x8A))
+}
 function Apply-Go {
   if ($null -eq $script:Go) {
     foreach ($k in @('rolling','weekly','monthly')) { Set-Meter $k $null }
     $script:Limited = $false
+    Reset-AvatarColors
+    Update-GoUi
     return
   }
   $script:Limited = [bool]($script:Go.rolling.limited -or $script:Go.weekly.limited -or $script:Go.monthly.limited)
@@ -445,6 +581,7 @@ function Apply-Go {
   $c = Get-Accent $max
   $AvatarBlob.Fill = Brush $c
   $AvatarRing.Stroke = Brush ([Windows.Media.Color]::FromArgb(0x66, $c.R, $c.G, $c.B))
+  Update-GoUi
 }
 
 # ---------------------------------------------------------------- data
@@ -461,6 +598,48 @@ function Test-OpenCodeOpen {
   return $false
 }
 
+function Get-HttpStatus($err) {
+  $e = $err
+  for ($i = 0; $i -lt 6 -and $null -ne $e; $i++) {
+    if ($e -is [System.Net.WebException]) {
+      if ($null -ne $e.Response) {
+        try { return [int]$e.Response.StatusCode } catch { }
+      }
+      return 0
+    }
+    $e = $e.InnerException
+  }
+  return $null
+}
+
+function Convert-Meter($m) {
+  if ($null -eq $m) { return $null }
+  $pct = 0.0
+  try { $pct = [double]$m.percent } catch { $pct = 0.0 }
+  if ([double]::IsNaN($pct) -or [double]::IsInfinity($pct)) { $pct = 0.0 }
+  $lim = ([bool]$m.limited) -or ($m.status -eq 'rate-limited')
+  $iso = $null
+  if ($null -ne $m.resetsAt) {
+    $raw = [string]$m.resetsAt
+    if ($raw -match '^\d+$') {
+      try { $iso = [DateTimeOffset]::FromUnixTimeMilliseconds([long]$raw).ToString('o') } catch { $iso = $null }
+    } else {
+      $iso = $raw
+    }
+  }
+  return @{ percent = $pct; limited = $lim; resetsAt = $iso }
+}
+
+function Convert-GoUsage($u) {
+  if ($null -eq $u) { return $null }
+  if ($null -eq $u.rolling -and $null -eq $u.weekly -and $null -eq $u.monthly) { return $null }
+  return @{
+    rolling = (Convert-Meter $u.rolling)
+    weekly  = (Convert-Meter $u.weekly)
+    monthly = (Convert-Meter $u.monthly)
+  }
+}
+
 function Get-GoKey {
   try {
     $creds = (Invoke-OC '/api/credential' 6).data
@@ -470,20 +649,88 @@ function Get-GoKey {
   return $null
 }
 
-function Start-GoFetch {
-  $script:LastGo = Get-Date
-  if (-not $script:GoKey) { $script:GoKey = Get-GoKey }
-  if (-not $script:GoKey) { return }
-
+function Start-GoApiFetch([string]$key, [string]$source) {
   try {
     $wc = [System.Net.WebClient]::new()
-    $wc.Headers.Add('Authorization', "Bearer $($script:GoKey)")
+    $wc.Headers.Add('Authorization', "Bearer $key")
+    $wc.Headers.Add('User-Agent', 'OpenCodeUsageOverlay/1.0')
     $wc.Headers.Add('x-opencode-session', 'ses_usage_overlay')
     $script:GoClient = $wc
+    $script:GoApiSource = $source
+    $script:GoSource = $source
+    $script:GoState = 'loading'
     $script:GoTask = $wc.DownloadStringTaskAsync('https://opencode.ai/inference/go/v1/usage')
+    Update-GoUi
+    return $true
   } catch {
     $script:GoTask = $null
+    if ($script:GoClient) { try { $script:GoClient.Dispose() } catch { }; $script:GoClient = $null }
+    return $false
   }
+}
+
+function Start-GoFetch {
+  $script:LastGo = Get-Date
+  $reason = $null
+
+  # (a) fuente preferida y local: server local de OpenCode (sin key, sin internet)
+  if ($script:Auth) {
+    try {
+      $r = Invoke-OC '/api/experimental/usage/limits' 6
+      $data = $r.data
+      if ($null -ne $data) {
+        $go = Convert-GoUsage $data.go
+        if ($null -ne $go) {
+          $script:Go = $go
+          $script:GoSource = 'local'
+          $script:GoState = 'ok'
+          $script:GoFails = 0
+          Apply-Go
+          Set-Status
+          return
+        }
+        if ($data.workspace) { $reason = 'no-plan' } else { $reason = 'no-cred' }
+      } else {
+        $reason = 'no-cred'
+      }
+    } catch {
+      $st = Get-HttpStatus $_.Exception
+      if ($st -eq 404) { $reason = 'unsupported' } else { $reason = 'no-cred' }
+    }
+  } else {
+    $reason = 'no-cred'
+  }
+
+  # (b) credencial opencode-go activa en el server local
+  $key = Get-GoKey
+  if ($key) {
+    $script:GoKey = $key
+    if (Start-GoApiFetch $key 'credential') { return }
+  }
+
+  # (c) variable de entorno
+  $envKey = [string]$env:OPENCODE_GO_API_KEY
+  if ($envKey) {
+    $script:GoKey = $envKey
+    if (Start-GoApiFetch $envKey 'env') { return }
+  }
+
+  # (d) sin fuente
+  $script:GoKey = $null
+  $script:Go = $null
+  $script:GoTask = $null
+  if ($reason -eq 'no-plan') {
+    $script:GoSource = 'local'
+    $script:GoState = 'no-plan'
+  } elseif ($reason -eq 'unsupported') {
+    $script:GoSource = 'none'
+    $script:GoState = 'unsupported'
+  } else {
+    $script:GoSource = 'none'
+    $script:GoState = 'no-cred'
+  }
+  Apply-Go
+  Set-Status
 }
 
 function Check-GoTask {
@@ -491,10 +738,27 @@ function Check-GoTask {
   try {
     $json = $script:GoTask.GetAwaiter().GetResult()
     $u = ($json | ConvertFrom-Json).usage
-    if ($u) { $script:Go = $u; $script:GoFails = 0 }
+    $norm = Convert-GoUsage $u
+    if ($null -ne $norm) {
+      $script:Go = $norm
+      $script:GoSource = $script:GoApiSource
+      $script:GoState = 'ok'
+      $script:GoFails = 0
+    } else {
+      $script:GoFails++
+      if ($script:GoFails -ge 2) { $script:Go = $null; $script:GoState = 'net-error' }
+    }
   } catch {
+    $status = Get-HttpStatus $_.Exception
     $script:GoFails++
-    if ($script:GoFails -ge 2) { $script:GoKey = $null; $script:Go = $null }
+    if ($status -eq 401 -or $status -eq 403) {
+      $script:GoKey = $null
+      $script:Go = $null
+      $script:GoState = 'rejected'
+    } elseif ($script:GoFails -ge 2) {
+      $script:Go = $null
+      $script:GoState = 'net-error'
+    }
   } finally {
     $script:GoTask = $null
     if ($script:GoClient) { try { $script:GoClient.Dispose() } catch { }; $script:GoClient = $null }
@@ -575,11 +839,19 @@ function Update-Today {
     $script:TodayBaseSessionCost = $script:CurSessionCost
     $TodayTokens.Text = Fmt-Tokens $total
     $TodayCost.Text = Fmt-Usd ([double]$d.cost)
-    $Footnote.Text = "$($d.steps) pasos hoy · caché $(Fmt-Tokens ([double]$t.cache.read))"
+    $steps = 0
+    try { $steps = [int]$d.steps } catch { $steps = 0 }
+    if ($total -le 0 -and $steps -lt 1) {
+      $script:TodayNote = 'sin actividad local hoy'
+    } else {
+      $script:TodayNote = "$steps pasos hoy · caché $(Fmt-Tokens ([double]$t.cache.read))"
+    }
+    Update-Footnote
   } catch {
     $TodayTokens.Text = '—'
     $TodayCost.Text = '—'
-    $Footnote.Text = 'sin datos de hoy'
+    $script:TodayNote = 'sin datos de hoy'
+    Update-Footnote
   }
 }
 
@@ -689,7 +961,7 @@ $timer.Add_Tick({
       Show-Widget
     }
 
-    if (-not $script:Auth) { Resolve-Server }
+    if (-not $script:Auth -and ((Get-Date) - $script:LastServiceRead).TotalSeconds -ge 15) { Read-ServiceAuth }
 
     if ($Watch -and ($script:Tick % 2) -eq 0) {
       $open = Test-OpenCodeOpen
@@ -718,6 +990,7 @@ $timer.Add_Tick({
         left = [Math]::Round($p.X); top = [Math]::Round($p.Y)
         width = [Math]::Round($win.ActualWidth); height = [Math]::Round($win.ActualHeight)
         visible = $win.IsVisible; online = $script:Online; busy = $script:Busy
+        goSource = $script:GoSource; goState = $script:GoState
         sesId = $script:CurSessionId; sesTok = [Math]::Round($script:CurSessionTokens)
         baseId = $script:TodayBaseId; baseTok = [Math]::Round($script:TodayBaseSessionTokens)
         todayBase = [Math]::Round($script:TodayBaseTokens)
@@ -736,12 +1009,15 @@ if ($Demo) {
     weekly  = @{ percent = 68; limited = $false; resetsAt = (Get-Date).AddDays(2).ToString('o') }
     monthly = @{ percent = 91; limited = $true;  resetsAt = (Get-Date).AddDays(20).ToString('o') }
   }
+  $script:GoSource = 'local'
+  $script:GoState = 'ok'
   $ModelText.Text = 'opencode/deepseek-v4.1-flash-free'
   $SessionTokens.Text = Fmt-Tokens 1240000
   $SessionCost.Text = Fmt-Usd 0.42
   $TodayTokens.Text = Fmt-Tokens 8400000
   $TodayCost.Text = Fmt-Usd 1.87
-  $Footnote.Text = '312 pasos hoy · caché 41.2 M'
+  $script:TodayNote = '312 pasos hoy · caché 41.2 M'
+  Update-Footnote
   Set-Online $true
   Apply-Go
   Set-Status

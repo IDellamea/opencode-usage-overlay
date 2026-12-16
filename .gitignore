@@ -1,0 +1,10 @@
+# Archivos de estado/preferencias locales que genera el widget
+overlay.settings.json
+overlay.state.json
+
+# Archivos temporales / del sistema
+*.tmp
+*.log
+Thumbs.db
+desktop.ini
+.DS_Store

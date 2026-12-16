@@ -1,20 +1,27 @@
 # OpenCode Usage Overlay
 
-Widget flotante, siempre encima, con el uso de OpenCode en tiempo real:
+Widget flotante, siempre encima, con el uso de OpenCode en tiempo real y el tema
+**BITÁCORA** (bitácora de a bordo): encabezado con emblema del sombrero de paja,
+pill de estado (`¡al abordaje!` / `en guardia`), `Sesión`/`Hoy`, `PLAN GO` y la
+sección `TRIPULACIÓN` con chips de los perfiles de Hermes activos (miniatura
+circular + alias).
 
 ![Vista del widget](preview.png)
 
 ```
-Sesión   472.2 k   $0.00     ← tokens (entrada+salida+razonamiento) de la sesión activa
-Hoy      456.4 k   $0.00     ← acumulado del día
-
+[emblema] BITÁCORA                          ● ¡al abordaje!
+opencode/deepseek-v4.1-flash-free
+Sesión                    472.2 k              $0.00
+Hoy                       456.4 k              $0.00
+──────────────────────────────────────────────────────
 PLAN GO
-5 h      ▓▓▓░░░░░░  42%   ↻ 14:36
-Semana   ▓▓▓▓▓░░░░  68%   ↻ sáb
-Mes      ▓▓▓▓▓▓▓▓▓  91%   ↻ 25/11
-
+5 h     ▓▓▓░░░░░░░░  42%   ↻ 14:36
+Semana  ▓▓▓▓▓░░░░░░  68%   ↻ sáb
+Mes     ▓▓▓▓▓▓▓▓▓░░  91%   ↻ 25/11
+──────────────────────────────────────────────────────
+TRIPULACIÓN                    Hermes hoy 8.41 M tok
+(◉ luffy) (◉ zoro) (◉ robin)
 2 pasos hoy · caché 1.2 k
-Hermes 3: luffy, zoro, robin · hoy 8.41 M tok
 ```
 
 Sin dependencias externas: es WPF sobre Windows PowerShell 5.1 (viene con Windows 10/11).
@@ -119,13 +126,55 @@ Coste: 1 request local cada 2 s (~50 ms), el de hoy cada 15 s y el de límites
 cada 60 s (~0.2 s). Solo se consulta `opencode.ai` si la fuente local no
 devolvió límites y hay credencial `opencode-go` o `OPENCODE_GO_API_KEY`.
 
+## Tema visual (BITÁCORA / TRIPULACIÓN)
+
+El widget usa una paleta cálida oscura (fondo `#16110D` al 98 %, doble marco
+dorado `#9C7A34` / `#33F2C14E` al 20 %, acentos ámbar `#F5B544`, verde `#34C98B`
+y coral `#F0665C`) con ancho fijo de **332 px** y alto según contenido
+(**288 px** con una fila de chips, **324 px** con dos).
+
+- **Cabecera**: emblema vectorial del sombrero de paja/Jolly Roger (26 px) +
+  rótulo `BITÁCORA`; a la derecha el pill de estado: `¡al abordaje!` (punto ámbar
+  con pulso y glow) cuando trabaja OpenCode local o Hermes, `en guardia` (punto
+  verde) en reposo, `límite` y `sin conexión` en rojo. La línea de abajo sigue
+  siendo el modelo (`opencode/<modelo>`).
+- **Sesión / Hoy** con tokens y costo, y **PLAN GO** con las 3 barras (verde
+  <70 %, ámbar 70–89,9 %, coral ≥90 %), `%` y próximo reset. El pie muestra los
+  pasos/caché del día o el estado de PLAN GO, y el costo estimado de Hermes sigue
+  **sin mostrarse**.
+- **TRIPULACIÓN**: a la izquierda el rótulo y a la derecha `Hermes hoy N M tok`
+  (o `Hermes hoy sin datos`). Debajo, un chip por perfil activo con la
+  **miniatura circular real de su avatar** (24 px, aro dorado fino) y su alias
+  (`luffy`, `zoro`, `nami`, …; el slug completo va en el tooltip). Con más de 7
+  activos se muestran 7 chips + `+N` y la fila hace wrap (máximo 2 filas); con 0
+  activos se ve un chip tenue con el avatar genérico (Jolly Roger) + `sin
+  actividad` + `en los últimos 150 s`; sin gateway, `Hermes sin gateway`.
+
+### Avatares (`avatars/`)
+
+- Son las **fotos reales de los perfiles de Hermes** de este equipo
+  (`%LOCALAPPDATA%\hermes\profiles\<slug>\assets\avatar.png`, 256×256; para
+  `default`, `%LOCALAPPDATA%\hermes\assets\avatar.png`), recortadas en círculo y
+  reducidas a **PNG RGBA de 48×48** con un aro `#B98A2E` de 2 px horneado.
+- El repo guarda las miniaturas en `avatars\<slug>.png` (12 archivos: 11 perfiles
+  + `generico.png`, ~65 KB en total), **relativas a `overlay.ps1`**: el widget no
+  lee `%LOCALAPPDATA%` ni internet en tiempo de ejecución.
+- `generico.png` es el fallback (avatar Jolly Roger) para un slug desconocido
+  (perfil nuevo) o si faltara el archivo de un perfil: el chip nunca queda vacío
+  ni con la imagen rota.
+- El alias visible al lado de la miniatura es el que identifica al agente; el
+  tooltip de cada chip muestra `Hermes: <slug> activo en los últimos 150 s`.
+- Uso local/privado: las imágenes son los avatares de los perfiles Hermes del
+  usuario; no se descargan de terceros. El tema (BITÁCORA, tripulación, sombrero
+  de paja) está inspirado en One Piece.
+
 ## Hermes: actividad y gasto de hoy
 
-La última línea del widget es de **Hermes** (si Hermes está instalado en el
-equipo; si no, dice `Hermes hoy: sin datos` y el resto sigue igual). El pill de
-estado (`listo` / `trabajando` / `límite`) muestra **`trabajando`** cuando hay
-actividad en el server local de OpenCode **o** cuando el gateway de Hermes está
-ocupado o tiene agentes activos.
+El bloque **TRIPULACIÓN** y el pill de estado muestran la actividad de **Hermes**
+(si Hermes está instalado en el equipo; si no, la fila dice `Hermes hoy sin datos`
+y el resto sigue igual). El pill muestra **`¡al abordaje!`** cuando hay actividad
+en el server local de OpenCode **o** cuando el gateway de Hermes está ocupado o
+tiene agentes activos; si no, `en guardia`.
 
 ### Actividad del gateway (agentes activos)
 
@@ -144,8 +193,9 @@ ocupado o tiene agentes activos.
   `gateway_state.json` solo si el PID del gateway sigue vivo y
   `gateway_state == "running"` (`active_agents` es entonces el número). Si
   tampoco hay archivo/PID vivo, Hermes queda offline y el tooltip muestra
-  `Hermes: sin gateway` (la línea del widget no se rompe ni cambia de formato).
-- Tooltip (línea de Hermes, pill de estado y widget): estado del gateway,
+  `Hermes: sin gateway` (el bloque TRIPULACIÓN muestra un chip tenue con el
+  avatar genérico y `Hermes sin gateway`).
+- Tooltip (fila TRIPULACIÓN, chips, pill de estado y widget): estado del gateway,
   agentes activos, sesiones activas, fuente y hora local de `gateway_updated_at`.
 
 ### Nombres de los agentes activos
@@ -158,13 +208,17 @@ máximo 3600), ordenados del más reciente al más viejo. Los perfiles con
 actividad más vieja no aparecen. Cuentan también las sesiones `hidden = 1` (el
 chat del bot orquestador está oculto en la lista pero trabaja).
 
-En la línea del widget se usan alias cortos (el slug sin el sufijo desde el
-primer `-`: `luffy-orquestador` → `luffy`, `zoro-dev` → `zoro`,
-`robin-control` → `robin`, `usopp-ux` → `usopp`); si hay muchos, se recorta con
-`…`. El tooltip lleva la **lista completa de slugs** y el umbral usado. Si el
-número del gateway y la lista no coinciden (p. ej. un cron sin sesión en los
-`state.db`), se muestra el número del gateway y los nombres disponibles, sin
-inventar; si no hay nombres disponibles queda `Hermes N activos`.
+Cada perfil activo se muestra como un **chip** en `TRIPULACIÓN`: la miniatura
+circular de su avatar (`avatars\<slug>.png`) y el alias corto (el slug sin el
+sufijo desde el primer `-`: `luffy-orquestador` → `luffy`, `zoro-dev` → `zoro`,
+`robin-control` → `robin`, `usopp-ux` → `usopp`), en el orden de la lista. Se
+muestran hasta 7 chips; si hay más, el 8.º ítem es `+N` (con los alias ocultos en
+su tooltip) y la fila hace wrap en una segunda línea. El tooltip de cada chip
+lleva el slug completo (`Hermes: luffy-orquestador activo en los últimos 150 s`) y
+el tooltip de la fila/pill lleva la **lista completa de slugs** y el umbral usado.
+Si el número del gateway y la lista no coinciden (p. ej. un cron sin sesión en los
+`state.db`), se muestran los nombres disponibles, sin inventar; si no hay nombres
+disponibles queda el chip tenue `Hermes N activo(s)`.
 
 ### Gasto de Hermes hoy
 
@@ -187,9 +241,10 @@ inventar; si no hay nombres disponibles queda `Hermes N activos`.
   hasta ~60 s de atraso.
 - El costo estimado (`estimated_cost_usd`) se calcula y queda como dato interno
   en `overlay.state.json` (`hermesTodayCostUsd`), pero **no se muestra** en la
-  interfaz. En la línea se ve `Hermes 3: luffy, zoro, robin · hoy 8.41 M tok`.
+  interfaz. En la fila `TRIPULACIÓN` se ve `Hermes hoy 8.41 M tok` (y el texto
+  plano equivalente queda en `hermesText` de `overlay.state.json`).
 - Si el helper falla (no hay Python, falta el archivo, base bloqueada o salida
-  inválida), no se muestra el gasto (`Hermes hoy: sin datos`) y el widget sigue.
+  inválida), no se muestra el gasto (`Hermes hoy sin datos`) y el widget sigue.
 - No confundir con `hermes insights --days 1`: ese reporte mira **un solo
   perfil** (el activo), usa una ventana móvil de 24 h por `started_at`, suma la
   caché dentro del total y toma `session_model_usage`; el widget agrega **todos
@@ -240,6 +295,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File autostart.ps1 -Remove
 | Archivo | Para qué |
 |---|---|
 | `overlay.ps1` | La app |
+| `avatars\` | Miniaturas circulares 48×48 (PNG RGBA) de los avatares reales de los perfiles Hermes + `generico.png` de fallback; las carga `overlay.ps1` desde su carpeta |
 | `hermes-spend.py` | Helper read-only (Python stdlib) del gasto de Hermes de hoy y perfiles activos; lo invoca `overlay.ps1` cada ~60 s |
 | `start-overlay.vbs` | Lanzador sin consola (muestra/expande si ya corre) |
 | `watch-opencode.vbs` | Lanzador en modo vigilante (aparece con OpenCode) |
@@ -264,14 +320,18 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File autostart.ps1 -Remove
   nunca se sugiere `/connect`. El resto del widget sigue funcionando.
 - **No aparece el icono de la bandeja**: ejecutá con `-NoTray` para descartar
   conflictos con el shell.
-- **La línea de Hermes dice `Hermes hoy: sin datos`**: el helper no pudo
-  correr. Mirá el tooltip de la línea (dice el motivo: `sin python`, `falta
+- **El bloque TRIPULACIÓN dice `Hermes hoy sin datos`**: el helper no pudo
+  correr. Mirá el tooltip de ese texto (dice el motivo: `sin python`, `falta
   hermes-spend.py`, `helper sin datos`…), que exista el Python de Hermes en
   `%LOCALAPPDATA%\hermes\tools\` y que `hermes-spend.py` esté junto a
   `overlay.ps1`. Si Hermes no está instalado en el equipo, es lo esperado.
-- **El tooltip dice `Hermes: sin gateway`**: el gateway de Hermes no está
-  corriendo (o no dejó `gateway_state.json` con un PID vivo). El widget sigue
-  mostrando OpenCode normalmente.
+- **El tooltip dice `Hermes: sin gateway`** (o el chip tenue dice `Hermes sin
+  gateway`): el gateway de Hermes no está corriendo (o no dejó
+  `gateway_state.json` con un PID vivo). El widget sigue mostrando OpenCode
+  normalmente.
+- **Un chip muestra el avatar genérico (Jolly Roger) para un perfil nuevo**: no
+  hay `avatars\<slug>.png` para ese slug; se usa `generico.png` como fallback.
+  Si querés su foto real, agregá la miniatura al archivo de `avatars\`.
 - **Los nombres no coinciden con el número**: el número es `active_agents` del
   gateway; los nombres son perfiles con actividad en los últimos 150 s según
   los `state.db` (se refrescan cada ~60 s). Si no coinciden, se muestra el

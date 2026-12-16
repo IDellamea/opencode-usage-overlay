@@ -195,9 +195,9 @@ function Fmt-Reset([string]$iso, [string]$kind) {
   } catch { return '' }
 }
 function Get-Accent([double]$pct) {
-  if ($pct -ge 90) { return [Windows.Media.Color]::FromRgb(0xF1, 0x5B, 0x5B) }
+  if ($pct -ge 90) { return [Windows.Media.Color]::FromRgb(0xF0, 0x66, 0x5C) }
   if ($pct -ge 70) { return [Windows.Media.Color]::FromRgb(0xF5, 0xB5, 0x44) }
-  return [Windows.Media.Color]::FromRgb(0x2F, 0xC5, 0x8A)
+  return [Windows.Media.Color]::FromRgb(0x34, 0xC9, 0x8B)
 }
 function Brush([Windows.Media.Color]$c) { return [Windows.Media.SolidColorBrush]::new($c) }
 
@@ -216,138 +216,153 @@ $xaml = @'
         Topmost="True"
         UseLayoutRounding="True"
         SnapsToDevicePixels="True">
-  <Border x:Name="Root" CornerRadius="16" Background="#F0131317" BorderBrush="#30FFFFFF" BorderThickness="1" Padding="14,12,14,12">
+  <Border x:Name="Root" CornerRadius="14" Background="#FA16110D" BorderBrush="#9C7A34" BorderThickness="1">
     <Border.Effect>
-      <DropShadowEffect BlurRadius="24" ShadowDepth="0" Opacity="0.55" Color="#FF000000"/>
+      <DropShadowEffect BlurRadius="22" ShadowDepth="0" Opacity="0.55" Color="#FF000000"/>
     </Border.Effect>
-    <StackPanel>
-      <Grid>
-        <Grid.ColumnDefinitions>
-          <ColumnDefinition Width="Auto"/>
-          <ColumnDefinition Width="*"/>
-          <ColumnDefinition Width="Auto"/>
-        </Grid.ColumnDefinitions>
-
-        <Grid Width="42" Height="42" Margin="0,0,10,0">
-          <Ellipse x:Name="AvatarRing" Width="42" Height="42" Stroke="#552FC58A" StrokeThickness="1.5"/>
-          <Ellipse x:Name="AvatarBlob" Width="32" Height="32" Fill="#FF2FC58A">
-            <Ellipse.Effect>
-              <DropShadowEffect BlurRadius="10" ShadowDepth="0" Opacity="0.45" Color="#FF2FC58A"/>
-            </Ellipse.Effect>
-          </Ellipse>
-          <Canvas Width="32" Height="32" HorizontalAlignment="Center" VerticalAlignment="Center">
-            <Ellipse x:Name="EyeL" Width="4" Height="5.5" Fill="#E6111116" Canvas.Left="9" Canvas.Top="11"/>
-            <Ellipse x:Name="EyeR" Width="4" Height="5.5" Fill="#E6111116" Canvas.Left="19" Canvas.Top="11"/>
-            <Path Data="M 11,20 Q 16,24 21,20" Stroke="#E6111116" StrokeThickness="1.6"
-                  StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-          </Canvas>
-        </Grid>
-
-        <StackPanel Grid.Column="1" VerticalAlignment="Center">
-          <TextBlock Text="OpenCode" FontSize="15" FontWeight="SemiBold" Foreground="#F5FFFFFF"/>
-          <TextBlock x:Name="ModelText" Text="conectando…" FontSize="10.5" Foreground="#80FFFFFF"
-                     TextTrimming="CharacterEllipsis" MaxWidth="168" HorizontalAlignment="Left" Margin="0,1,0,0"/>
-        </StackPanel>
-
-        <Border x:Name="StatusPill" Grid.Column="2" CornerRadius="9" Background="#1AFFFFFF" Padding="8,3" VerticalAlignment="Center">
-          <StackPanel Orientation="Horizontal">
-            <Ellipse x:Name="StatusDot" Width="6" Height="6" Fill="#FF8A8A8A" VerticalAlignment="Center" Margin="0,0,5,0"/>
-            <TextBlock x:Name="StatusText" Text="—" FontSize="10" Foreground="#D9FFFFFF"/>
-          </StackPanel>
-        </Border>
-      </Grid>
-
-      <StackPanel x:Name="Details">
-      <Grid x:Name="StatsGrid" Margin="0,12,0,0">
-        <Grid.ColumnDefinitions>
-          <ColumnDefinition Width="Auto"/>
-          <ColumnDefinition Width="*"/>
-          <ColumnDefinition Width="Auto"/>
-        </Grid.ColumnDefinitions>
-        <Grid.RowDefinitions>
-          <RowDefinition Height="Auto"/>
-          <RowDefinition Height="Auto"/>
-        </Grid.RowDefinitions>
-
-        <TextBlock x:Name="LabelSession" Grid.Row="0" Grid.Column="0" Text="Sesión" FontSize="11" Foreground="#8CFFFFFF" Margin="0,0,0,6"/>
-        <TextBlock x:Name="SessionTokens" Grid.Row="0" Grid.Column="1" Text="—" FontSize="11.5"
-                   FontFamily="Cascadia Mono, Consolas" Foreground="#F2FFFFFF" HorizontalAlignment="Right" Margin="0,0,12,6"/>
-        <TextBlock x:Name="SessionCost" Grid.Row="0" Grid.Column="2" Text="—" FontSize="11"
-                   FontFamily="Cascadia Mono, Consolas" Foreground="#66FFFFFF" Width="54" TextAlignment="Right" Margin="0,0,0,6"/>
-
-        <TextBlock x:Name="LabelToday" Grid.Row="1" Grid.Column="0" Text="Hoy" FontSize="11" Foreground="#8CFFFFFF"/>
-        <TextBlock x:Name="TodayTokens" Grid.Row="1" Grid.Column="1" Text="—" FontSize="11.5"
-                   FontFamily="Cascadia Mono, Consolas" Foreground="#F2FFFFFF" HorizontalAlignment="Right" Margin="0,0,12,0"/>
-        <TextBlock x:Name="TodayCost" Grid.Row="1" Grid.Column="2" Text="—" FontSize="11"
-                   FontFamily="Cascadia Mono, Consolas" Foreground="#66FFFFFF" Width="54" TextAlignment="Right"/>
-      </Grid>
-
-      <Border x:Name="Sep" Height="1" Background="#1AFFFFFF" Margin="0,10,0,0"/>
-
-      <TextBlock x:Name="GoTitle" Text="PLAN GO" FontSize="8.5" Foreground="#4DFFFFFF" Margin="0,9,0,6"/>
-
-      <StackPanel x:Name="Meters">
-        <Grid Margin="0,0,0,7">
-          <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="44"/>
-            <ColumnDefinition Width="*"/>
-            <ColumnDefinition Width="Auto"/>
-          </Grid.ColumnDefinitions>
-          <TextBlock Text="5 h" FontSize="10.5" Foreground="#99FFFFFF" VerticalAlignment="Center"/>
-          <Grid x:Name="TrackRolling" Grid.Column="1" Height="6" VerticalAlignment="Center" Margin="0,0,8,0">
-            <Border Background="#24FFFFFF" CornerRadius="3"/>
-            <Border x:Name="BarRolling" Background="#FF2FC58A" CornerRadius="3" HorizontalAlignment="Left" Width="0"/>
-          </Grid>
-          <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-            <TextBlock x:Name="PctRolling" Text="—" FontSize="10.5" FontWeight="SemiBold"
-                       Foreground="#F2FFFFFF" Width="32" TextAlignment="Right"/>
-            <TextBlock x:Name="ResetRolling" Text="" FontSize="9" Foreground="#66FFFFFF" Width="50" TextAlignment="Right"/>
-          </StackPanel>
-        </Grid>
-
-        <Grid Margin="0,0,0,7">
-          <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="44"/>
-            <ColumnDefinition Width="*"/>
-            <ColumnDefinition Width="Auto"/>
-          </Grid.ColumnDefinitions>
-          <TextBlock Text="Semana" FontSize="10.5" Foreground="#99FFFFFF" VerticalAlignment="Center"/>
-          <Grid x:Name="TrackWeekly" Grid.Column="1" Height="6" VerticalAlignment="Center" Margin="0,0,8,0">
-            <Border Background="#24FFFFFF" CornerRadius="3"/>
-            <Border x:Name="BarWeekly" Background="#FF2FC58A" CornerRadius="3" HorizontalAlignment="Left" Width="0"/>
-          </Grid>
-          <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-            <TextBlock x:Name="PctWeekly" Text="—" FontSize="10.5" FontWeight="SemiBold"
-                       Foreground="#F2FFFFFF" Width="32" TextAlignment="Right"/>
-            <TextBlock x:Name="ResetWeekly" Text="" FontSize="9" Foreground="#66FFFFFF" Width="50" TextAlignment="Right"/>
-          </StackPanel>
-        </Grid>
-
+    <Border CornerRadius="12" BorderBrush="#33F2C14E" BorderThickness="1" Padding="13,11,13,11">
+      <StackPanel>
         <Grid>
           <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="44"/>
+            <ColumnDefinition Width="Auto"/>
             <ColumnDefinition Width="*"/>
             <ColumnDefinition Width="Auto"/>
           </Grid.ColumnDefinitions>
-          <TextBlock Text="Mes" FontSize="10.5" Foreground="#99FFFFFF" VerticalAlignment="Center"/>
-          <Grid x:Name="TrackMonthly" Grid.Column="1" Height="6" VerticalAlignment="Center" Margin="0,0,8,0">
-            <Border Background="#24FFFFFF" CornerRadius="3"/>
-            <Border x:Name="BarMonthly" Background="#FF2FC58A" CornerRadius="3" HorizontalAlignment="Left" Width="0"/>
-          </Grid>
-          <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-            <TextBlock x:Name="PctMonthly" Text="—" FontSize="10.5" FontWeight="SemiBold"
-                       Foreground="#F2FFFFFF" Width="32" TextAlignment="Right"/>
-            <TextBlock x:Name="ResetMonthly" Text="" FontSize="9" Foreground="#66FFFFFF" Width="50" TextAlignment="Right"/>
-          </StackPanel>
-        </Grid>
-      </StackPanel>
 
-      <TextBlock x:Name="Footnote" Text=" " FontSize="9.5" Foreground="#59FFFFFF" Margin="0,9,0,0"
-                 TextTrimming="CharacterEllipsis"/>
-      <TextBlock x:Name="HermesLine" Text="Hermes hoy: sin datos" FontSize="9.5" Foreground="#80FFFFFF" Margin="0,3,0,0"
-                 TextTrimming="CharacterEllipsis"/>
+          <Grid Width="26" Height="26" VerticalAlignment="Center">
+            <Canvas x:Name="Emblem" Width="26" Height="26">
+              <Ellipse Canvas.Left="5.40" Canvas.Top="8.80" Width="15.20" Height="14.20" Fill="#F7EFE1"/>
+              <Path Data="M 9.2,20.6 L 16.8,20.6 L 16.8,23.4 C 16.8,24.4 16.0,25.2 15.0,25.2 L 11.0,25.2 C 10.0,25.2 9.2,24.4 9.2,23.4 Z" Fill="#F7EFE1"/>
+              <Ellipse Canvas.Left="8.20" Canvas.Top="12.90" Width="4.00" Height="5.00" Fill="#1A1410"/>
+              <Ellipse Canvas.Left="13.80" Canvas.Top="12.90" Width="4.00" Height="5.00" Fill="#1A1410"/>
+              <Path Data="M 13,18.0 L 14.2,20.0 L 11.8,20.0 Z" Fill="#1A1410"/>
+              <Path Data="M 10.4,21.8 Q 13,22.5 15.6,21.8" Stroke="#1A1410" StrokeThickness="1.0"
+                    StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+              <Path Data="M 6.4,9.4 C 6.4,1.6 19.6,1.6 19.6,9.4 Z" Fill="#F2C14E"/>
+              <Ellipse Canvas.Left="1.10" Canvas.Top="7.50" Width="23.80" Height="4.40" Fill="#F2C14E"/>
+              <Path Data="M 6.6,8.4 Q 13,10.2 19.4,8.4" Stroke="#C23A30" StrokeThickness="1.6"
+                    StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+            </Canvas>
+          </Grid>
+
+          <TextBlock x:Name="EmblemLabel" Grid.Column="1" Text="BITÁCORA" FontSize="9" FontWeight="SemiBold"
+                     Foreground="#C79A3C" VerticalAlignment="Center" Margin="7,0,0,0"/>
+
+          <Border x:Name="StatusPill" Grid.Column="2" CornerRadius="10" Background="#2E2419" BorderBrush="#8A6A3C"
+                  BorderThickness="1" Padding="8,3" VerticalAlignment="Center">
+            <StackPanel Orientation="Horizontal">
+              <Ellipse x:Name="StatusDot" Width="6" Height="6" Fill="#34C98B" VerticalAlignment="Center" Margin="0,0,5,0"/>
+              <TextBlock x:Name="StatusText" Text="—" FontSize="10" Foreground="#F7EFE1"/>
+            </StackPanel>
+          </Border>
+        </Grid>
+
+        <TextBlock x:Name="ModelText" Text="conectando…" FontSize="10.5" Foreground="#C9B99E"
+                   TextTrimming="CharacterEllipsis" Margin="0,3,0,0"/>
+
+        <StackPanel x:Name="Details">
+          <Grid x:Name="StatsGrid" Margin="0,12,0,0">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="Auto"/>
+              <ColumnDefinition Width="*"/>
+              <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+              <RowDefinition Height="Auto"/>
+              <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <TextBlock x:Name="LabelSession" Grid.Row="0" Grid.Column="0" Text="Sesión" FontSize="11" Foreground="#C9B99E" Margin="0,0,0,6"/>
+            <TextBlock x:Name="SessionTokens" Grid.Row="0" Grid.Column="1" Text="—" FontSize="11.5"
+                       FontFamily="Cascadia Mono, Consolas" Foreground="#F7EFE1" HorizontalAlignment="Right" Margin="0,0,12,6"/>
+            <TextBlock x:Name="SessionCost" Grid.Row="0" Grid.Column="2" Text="—" FontSize="11"
+                       FontFamily="Cascadia Mono, Consolas" Foreground="#9C8A6F" Width="54" TextAlignment="Right" Margin="0,0,0,6"/>
+
+            <TextBlock x:Name="LabelToday" Grid.Row="1" Grid.Column="0" Text="Hoy" FontSize="11" Foreground="#C9B99E"/>
+            <TextBlock x:Name="TodayTokens" Grid.Row="1" Grid.Column="1" Text="—" FontSize="11.5"
+                       FontFamily="Cascadia Mono, Consolas" Foreground="#F7EFE1" HorizontalAlignment="Right" Margin="0,0,12,0"/>
+            <TextBlock x:Name="TodayCost" Grid.Row="1" Grid.Column="2" Text="—" FontSize="11"
+                       FontFamily="Cascadia Mono, Consolas" Foreground="#9C8A6F" Width="54" TextAlignment="Right"/>
+          </Grid>
+
+          <Border x:Name="Sep" Height="1" Background="#3B2F23" Margin="0,10,0,0"/>
+
+          <TextBlock x:Name="GoTitle" Text="PLAN GO" FontSize="8.5" FontWeight="SemiBold" Foreground="#C79A3C" Margin="0,9,0,6"/>
+
+          <StackPanel x:Name="Meters">
+            <Grid Margin="0,0,0,7">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="44"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+              </Grid.ColumnDefinitions>
+              <TextBlock Text="5 h" FontSize="10.5" Foreground="#C9B99E" VerticalAlignment="Center"/>
+              <Grid x:Name="TrackRolling" Grid.Column="1" Height="6" VerticalAlignment="Center" Margin="0,0,8,0">
+                <Border Background="#2A211A" CornerRadius="3"/>
+                <Border x:Name="BarRolling" Background="#FF34C98B" CornerRadius="3" HorizontalAlignment="Left" Width="0"/>
+              </Grid>
+              <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                <TextBlock x:Name="PctRolling" Text="—" FontSize="10.5" FontWeight="SemiBold"
+                           Foreground="#F7EFE1" Width="32" TextAlignment="Right"/>
+                <TextBlock x:Name="ResetRolling" Text="" FontSize="9" Foreground="#9C8A6F" Width="50" TextAlignment="Right"/>
+              </StackPanel>
+            </Grid>
+
+            <Grid Margin="0,0,0,7">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="44"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+              </Grid.ColumnDefinitions>
+              <TextBlock Text="Semana" FontSize="10.5" Foreground="#C9B99E" VerticalAlignment="Center"/>
+              <Grid x:Name="TrackWeekly" Grid.Column="1" Height="6" VerticalAlignment="Center" Margin="0,0,8,0">
+                <Border Background="#2A211A" CornerRadius="3"/>
+                <Border x:Name="BarWeekly" Background="#FF34C98B" CornerRadius="3" HorizontalAlignment="Left" Width="0"/>
+              </Grid>
+              <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                <TextBlock x:Name="PctWeekly" Text="—" FontSize="10.5" FontWeight="SemiBold"
+                           Foreground="#F7EFE1" Width="32" TextAlignment="Right"/>
+                <TextBlock x:Name="ResetWeekly" Text="" FontSize="9" Foreground="#9C8A6F" Width="50" TextAlignment="Right"/>
+              </StackPanel>
+            </Grid>
+
+            <Grid>
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="44"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+              </Grid.ColumnDefinitions>
+              <TextBlock Text="Mes" FontSize="10.5" Foreground="#C9B99E" VerticalAlignment="Center"/>
+              <Grid x:Name="TrackMonthly" Grid.Column="1" Height="6" VerticalAlignment="Center" Margin="0,0,8,0">
+                <Border Background="#2A211A" CornerRadius="3"/>
+                <Border x:Name="BarMonthly" Background="#FF34C98B" CornerRadius="3" HorizontalAlignment="Left" Width="0"/>
+              </Grid>
+              <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                <TextBlock x:Name="PctMonthly" Text="—" FontSize="10.5" FontWeight="SemiBold"
+                           Foreground="#F7EFE1" Width="32" TextAlignment="Right"/>
+                <TextBlock x:Name="ResetMonthly" Text="" FontSize="9" Foreground="#9C8A6F" Width="50" TextAlignment="Right"/>
+              </StackPanel>
+            </Grid>
+          </StackPanel>
+
+          <Grid x:Name="CrewHeader" Margin="0,10,0,0">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*"/>
+              <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <TextBlock x:Name="CrewLabel" Text="TRIPULACIÓN" FontSize="9" FontWeight="SemiBold"
+                       Foreground="#C79A3C" VerticalAlignment="Center"/>
+            <TextBlock x:Name="CrewTokens" Grid.Column="1" Text="Hermes hoy sin datos" FontSize="10"
+                       FontFamily="Cascadia Mono, Consolas" Foreground="#9C8A6F" VerticalAlignment="Center"/>
+          </Grid>
+
+          <WrapPanel x:Name="CrewChips" Margin="0,6,0,0"/>
+
+          <TextBlock x:Name="Footnote" Text=" " FontSize="9.5" Foreground="#9C8A6F" Margin="0,1,0,0"
+                     TextTrimming="CharacterEllipsis"/>
+        </StackPanel>
       </StackPanel>
-    </StackPanel>
+    </Border>
   </Border>
 </Window>
 '@
@@ -356,10 +371,8 @@ $win = [Windows.Markup.XamlReader]::Parse($xaml)
 
 # ---------------------------------------------------------------- elements
 $Root          = $win.FindName('Root')
-$AvatarRing    = $win.FindName('AvatarRing')
-$AvatarBlob    = $win.FindName('AvatarBlob')
-$EyeL          = $win.FindName('EyeL')
-$EyeR          = $win.FindName('EyeR')
+$Emblem        = $win.FindName('Emblem')
+$EmblemLabel   = $win.FindName('EmblemLabel')
 $ModelText     = $win.FindName('ModelText')
 $StatusPill    = $win.FindName('StatusPill')
 $StatusDot     = $win.FindName('StatusDot')
@@ -371,8 +384,11 @@ $TodayTokens   = $win.FindName('TodayTokens')
 $TodayCost     = $win.FindName('TodayCost')
 $Sep           = $win.FindName('Sep')
 $Meters        = $win.FindName('Meters')
+$CrewHeader    = $win.FindName('CrewHeader')
+$CrewLabel     = $win.FindName('CrewLabel')
+$CrewTokens    = $win.FindName('CrewTokens')
+$CrewChips     = $win.FindName('CrewChips')
 $Footnote      = $win.FindName('Footnote')
-$HermesLine    = $win.FindName('HermesLine')
 $Details       = $win.FindName('Details')
 $LabelSession  = $win.FindName('LabelSession')
 $LabelToday    = $win.FindName('LabelToday')
@@ -435,21 +451,6 @@ function Stop-Pulse($element) {
   $element.BeginAnimation([Windows.UIElement]::OpacityProperty, $null)
   $element.Opacity = 1
 }
-function Start-Blink {
-  foreach ($eye in @($EyeL, $EyeR)) {
-    $kf = [Windows.Media.Animation.DoubleAnimationUsingKeyFrames]::new()
-    $kf.Duration = [Windows.Duration]::new([TimeSpan]::FromSeconds(5.4))
-    $kf.RepeatBehavior = [Windows.Media.Animation.RepeatBehavior]::Forever
-    foreach ($p in @(@(0.0,5.5), @(4.5,5.5), @(4.6,0.8), @(4.7,5.5), @(5.4,5.5))) {
-      $k = [Windows.Media.Animation.LinearDoubleKeyFrame]::new()
-      $k.KeyTime = [Windows.Media.Animation.KeyTime]::FromTimeSpan([TimeSpan]::FromSeconds($p[0]))
-      $k.Value = $p[1]
-      [void]$kf.KeyFrames.Add($k)
-    }
-    $eye.BeginAnimation([Windows.FrameworkElement]::HeightProperty, $kf)
-  }
-}
-Start-Blink
 
 # ---------------------------------------------------------------- state
 $script:Go        = $null
@@ -504,6 +505,7 @@ $script:HermesActiveNames    = @()
 $script:HermesActiveWindow   = 150
 $script:HermesSpendOk    = $false
 $script:HermesSpendNote  = ''
+$script:HermesText       = ''
 $script:HermesSpendProc  = $null
 $script:HermesSpendStarted   = [DateTime]::MinValue
 $script:HermesLastSpendTry   = [DateTime]::MinValue
@@ -516,31 +518,71 @@ function Get-OfflineReason {
   if ($script:OpenCodeCliNote) { return $script:OpenCodeCliNote }
   return 'OpenCode no responde'
 }
+function Set-StatusPill([string]$state) {
+  # 4 estados del pill (tema BITÁCORA): colores, texto, pulso y glow según la spec §5.3
+  switch ($state) {
+    'trabajando' {
+      $StatusPill.Background = Brush ([Windows.Media.Color]::FromRgb(0x3A, 0x2A, 0x14))
+      $StatusPill.BorderBrush = Brush ([Windows.Media.Color]::FromRgb(0xB9, 0x8A, 0x2E))
+      $StatusDot.Fill = Brush ([Windows.Media.Color]::FromRgb(0xF5, 0xB5, 0x44))
+      $StatusText.Foreground = Brush ([Windows.Media.Color]::FromRgb(0xF5, 0xB5, 0x44))
+      $StatusText.Text = '¡al abordaje!'
+      $glow = New-Object Windows.Media.Effects.DropShadowEffect
+      $glow.BlurRadius = 10
+      $glow.ShadowDepth = 0
+      $glow.Opacity = 0.35
+      $glow.Color = [Windows.Media.Color]::FromRgb(0xF5, 0xB5, 0x44)
+      $StatusPill.Effect = $glow
+      Start-Pulse $StatusDot 0.25
+    }
+    'limite' {
+      $StatusPill.Background = Brush ([Windows.Media.Color]::FromRgb(0x3A, 0x1B, 0x18))
+      $StatusPill.BorderBrush = Brush ([Windows.Media.Color]::FromRgb(0xC0, 0x50, 0x48))
+      $StatusDot.Fill = Brush ([Windows.Media.Color]::FromRgb(0xF0, 0x66, 0x5C))
+      $StatusText.Foreground = Brush ([Windows.Media.Color]::FromRgb(0xFF, 0xD9, 0xD4))
+      $StatusText.Text = 'límite'
+      Stop-Pulse $StatusDot
+      $StatusPill.Effect = $null
+    }
+    'offline' {
+      $StatusPill.Background = Brush ([Windows.Media.Color]::FromRgb(0x2A, 0x26, 0x22))
+      $StatusPill.BorderBrush = Brush ([Windows.Media.Color]::FromRgb(0x85, 0x76, 0x59))
+      $StatusDot.Fill = Brush ([Windows.Media.Color]::FromRgb(0xF0, 0x66, 0x5C))
+      $StatusText.Foreground = Brush ([Windows.Media.Color]::FromRgb(0xC9, 0xB9, 0x9E))
+      $StatusText.Text = 'sin conexión'
+      Stop-Pulse $StatusDot
+      $StatusPill.Effect = $null
+    }
+    default {
+      $StatusPill.Background = Brush ([Windows.Media.Color]::FromRgb(0x2E, 0x24, 0x19))
+      $StatusPill.BorderBrush = Brush ([Windows.Media.Color]::FromRgb(0x8A, 0x6A, 0x3C))
+      $StatusDot.Fill = Brush ([Windows.Media.Color]::FromRgb(0x34, 0xC9, 0x8B))
+      $StatusText.Foreground = Brush ([Windows.Media.Color]::FromRgb(0xF7, 0xEF, 0xE1))
+      $StatusText.Text = 'en guardia'
+      Stop-Pulse $StatusDot
+      $StatusPill.Effect = $null
+    }
+  }
+}
 function Set-Online([bool]$on) {
   $script:Online = $on
   if (-not $on) {
-    $StatusText.Text = 'sin conexión'
-    $StatusDot.Fill = Brush ([Windows.Media.Color]::FromRgb(0xF1, 0x5B, 0x5B))
+    $Emblem.Opacity = 0.55
     $ModelText.Text = Get-OfflineReason
-    Stop-Pulse $StatusDot
-    $AvatarBlob.Opacity = 0.35
+    Set-StatusPill 'offline'
+  } else {
+    $Emblem.Opacity = 1.0
   }
 }
 function Set-Status {
   if (-not $script:Online) { return }
-  $AvatarBlob.Opacity = 1.0
+  $Emblem.Opacity = 1.0
   if ($script:Limited) {
-    $StatusText.Text = 'límite'
-    $StatusDot.Fill = Brush ([Windows.Media.Color]::FromRgb(0xF1, 0x5B, 0x5B))
-    Stop-Pulse $StatusDot
+    Set-StatusPill 'limite'
   } elseif ($script:Busy -or $script:HermesBusy) {
-    $StatusText.Text = 'trabajando'
-    $StatusDot.Fill = Brush ([Windows.Media.Color]::FromRgb(0xF5, 0xB5, 0x44))
-    Start-Pulse $StatusDot 0.25
+    Set-StatusPill 'trabajando'
   } else {
-    $StatusText.Text = 'listo'
-    $StatusDot.Fill = Brush ([Windows.Media.Color]::FromRgb(0x2F, 0xC5, 0x8A))
-    Stop-Pulse $StatusDot
+    Set-StatusPill 'listo'
   }
 }
 function Get-GoStateTexts {
@@ -569,9 +611,11 @@ function Update-Footnote {
   if ($script:GoShort) {
     $Footnote.Text = $script:GoShort
     $Footnote.ToolTip = if ($script:GoShortLong) { $script:GoShortLong } else { $null }
+    $Footnote.Foreground = Brush ([Windows.Media.Color]::FromRgb(0xF5, 0xB5, 0x44))
   } else {
     $Footnote.Text = $script:TodayNote
     $Footnote.ToolTip = $null
+    $Footnote.Foreground = Brush ([Windows.Media.Color]::FromRgb(0x9C, 0x8A, 0x6F))
   }
 }
 function Update-GoUi {
@@ -594,8 +638,8 @@ function Set-Meter([string]$kind, $meter) {
   $track = $script:Tracks[$kind]
   if ($null -eq $meter) {
     $pctT.Text = '—'; $rstT.Text = ''; $bar.Width = 0
-    $pctT.Foreground = Brush ([Windows.Media.Color]::FromArgb(0xF2, 0xFF, 0xFF, 0xFF))
-    $bar.Background = Brush ([Windows.Media.Color]::FromRgb(0x2F, 0xC5, 0x8A))
+    $pctT.Foreground = Brush ([Windows.Media.Color]::FromRgb(0xF7, 0xEF, 0xE1))
+    $bar.Background = Brush ([Windows.Media.Color]::FromRgb(0x34, 0xC9, 0x8B))
     return
   }
   $pct = [double]$meter.percent
@@ -609,15 +653,10 @@ function Set-Meter([string]$kind, $meter) {
   if ($pct -gt 0 -and $w -lt 2) { $w = 2 }
   $bar.Width = $w
 }
-function Reset-AvatarColors {
-  $AvatarBlob.Fill = Brush ([Windows.Media.Color]::FromRgb(0x2F, 0xC5, 0x8A))
-  $AvatarRing.Stroke = Brush ([Windows.Media.Color]::FromArgb(0x55, 0x2F, 0xC5, 0x8A))
-}
 function Apply-Go {
   if ($null -eq $script:Go) {
     foreach ($k in @('rolling','weekly','monthly')) { Set-Meter $k $null }
     $script:Limited = $false
-    Reset-AvatarColors
     Update-GoUi
     return
   }
@@ -625,11 +664,6 @@ function Apply-Go {
   Set-Meter 'rolling' $script:Go.rolling
   Set-Meter 'weekly'  $script:Go.weekly
   Set-Meter 'monthly' $script:Go.monthly
-
-  $max = [Math]::Max([double]$script:Go.rolling.percent, [Math]::Max([double]$script:Go.weekly.percent, [double]$script:Go.monthly.percent))
-  $c = Get-Accent $max
-  $AvatarBlob.Fill = Brush $c
-  $AvatarRing.Stroke = Brush ([Windows.Media.Color]::FromArgb(0x66, $c.R, $c.G, $c.B))
   Update-GoUi
 }
 
@@ -1106,10 +1140,119 @@ function Update-RootTip {
   if ($tip) { $Root.ToolTip = $tip } else { $Root.ToolTip = $null }
 }
 
-function Update-HermesUi {
-  $hTip = Get-HermesTip
-  $HermesLine.ToolTip = $hTip
-  $StatusPill.ToolTip = $hTip
+# ---------------------------------------------------------------- tripulación (chips con avatares)
+$script:AvatarsDir   = Join-Path $PSScriptRoot 'avatars'
+$script:AvatarCache  = @{}
+$script:CrewMaxChips = 7
+
+function Resolve-AvatarKey([string]$slug) {
+  # slug de perfil -> archivo local avatars\<slug>.png (solo [a-z0-9-]); si no existe, genérico
+  $s = ([string]$slug).Trim().ToLowerInvariant()
+  if ($s -and $s -match '^[a-z0-9][a-z0-9-]{0,40}$') {
+    $p = Join-Path $script:AvatarsDir ($s + '.png')
+    if (Test-Path -LiteralPath $p) { return $s }
+  }
+  return 'generico'
+}
+function Get-AvatarBitmap([string]$key) {
+  if ($script:AvatarCache.ContainsKey($key)) { return $script:AvatarCache[$key] }
+  $p = Join-Path $script:AvatarsDir ($key + '.png')
+  if (-not (Test-Path -LiteralPath $p)) {
+    if ($key -ne 'generico') { return (Get-AvatarBitmap 'generico') }
+    return $null
+  }
+  try {
+    $bmp = New-Object Windows.Media.Imaging.BitmapImage
+    $fs = [System.IO.File]::OpenRead($p)
+    try {
+      $bmp.BeginInit()
+      $bmp.CacheOption = [Windows.Media.Imaging.BitmapCacheOption]::OnLoad
+      $bmp.CreateOptions = [Windows.Media.Imaging.BitmapCreateOptions]::IgnoreColorProfile
+      $bmp.StreamSource = $fs
+      $bmp.EndInit()
+    } finally { $fs.Close() }
+    $bmp.Freeze()
+  } catch { $bmp = $null }
+  $script:AvatarCache[$key] = $bmp
+  return $bmp
+}
+function New-CrewChip([string]$slug, [string]$alias, [bool]$dim = $false, [string]$suffix = '') {
+  # ítem del WrapPanel: chip [miniatura circular 24 px] alias [+ sufijo tenue] (spec v2: chip 30, radio 15)
+  $item = New-Object Windows.Controls.StackPanel
+  $item.Orientation = [Windows.Controls.Orientation]::Horizontal
+  $item.Margin = New-Object Windows.Thickness(0, 0, 6, 6)
+
+  $border = New-Object Windows.Controls.Border
+  $border.CornerRadius = New-Object Windows.CornerRadius(15)
+  $border.BorderThickness = New-Object Windows.Thickness(1)
+  $border.Padding = New-Object Windows.Thickness(2, 2, 8, 2)
+  if ($dim) {
+    $border.Background  = Brush ([Windows.Media.Color]::FromRgb(0x22, 0x1B, 0x15))
+    $border.BorderBrush = Brush ([Windows.Media.Color]::FromRgb(0x4A, 0x3F, 0x32))
+  } else {
+    $border.Background  = Brush ([Windows.Media.Color]::FromRgb(0x2E, 0x24, 0x19))
+    $border.BorderBrush = Brush ([Windows.Media.Color]::FromRgb(0x5A, 0x46, 0x30))
+  }
+
+  $row = New-Object Windows.Controls.StackPanel
+  $row.Orientation = [Windows.Controls.Orientation]::Horizontal
+
+  $img = New-Object Windows.Controls.Image
+  $img.Width = 24
+  $img.Height = 24
+  $img.Stretch = [Windows.Media.Stretch]::Uniform
+  $img.Source = Get-AvatarBitmap (Resolve-AvatarKey $slug)
+  [Windows.Media.RenderOptions]::SetBitmapScalingMode($img, [Windows.Media.BitmapScalingMode]::HighQuality)
+  if ($dim) { $img.Opacity = 0.5 }
+  [void]$row.Children.Add($img)
+
+  $tb = New-Object Windows.Controls.TextBlock
+  $tb.Text = $alias
+  $tb.FontSize = 10.5
+  $tb.VerticalAlignment = [Windows.VerticalAlignment]::Center
+  $tb.Margin = New-Object Windows.Thickness(5, 0, 0, 0)
+  if ($dim) { $tb.Foreground = Brush ([Windows.Media.Color]::FromRgb(0x9C, 0x8A, 0x6F)) }
+  else      { $tb.Foreground = Brush ([Windows.Media.Color]::FromRgb(0xF7, 0xEF, 0xE1)) }
+  [void]$row.Children.Add($tb)
+
+  $border.Child = $row
+  [void]$item.Children.Add($border)
+
+  if ($suffix) {
+    $sf = New-Object Windows.Controls.TextBlock
+    $sf.Text = $suffix
+    $sf.FontSize = 9.5
+    $sf.Foreground = Brush ([Windows.Media.Color]::FromRgb(0x9C, 0x8A, 0x6F))
+    $sf.VerticalAlignment = [Windows.VerticalAlignment]::Center
+    $sf.Margin = New-Object Windows.Thickness(2, 0, 0, 0)
+    [void]$item.Children.Add($sf)
+  }
+  return $item
+}
+function New-CrewMore([int]$n) {
+  # chip +N del overflow (ítem del WrapPanel)
+  $border = New-Object Windows.Controls.Border
+  $border.CornerRadius = New-Object Windows.CornerRadius(15)
+  $border.Background = Brush ([Windows.Media.Color]::FromRgb(0x3A, 0x2C, 0x1D))
+  $border.BorderBrush = Brush ([Windows.Media.Color]::FromRgb(0x8A, 0x6A, 0x3C))
+  $border.BorderThickness = New-Object Windows.Thickness(1)
+  $border.Height = 30
+  $border.Padding = New-Object Windows.Thickness(8, 0, 8, 0)
+  $border.Margin = New-Object Windows.Thickness(0, 0, 6, 6)
+  $border.VerticalAlignment = [Windows.VerticalAlignment]::Top
+
+  $tb = New-Object Windows.Controls.TextBlock
+  $tb.Text = "+$n"
+  $tb.FontSize = 10
+  $tb.FontFamily = New-Object Windows.Media.FontFamily("Cascadia Mono, Consolas")
+  $tb.Foreground = Brush ([Windows.Media.Color]::FromRgb(0xF7, 0xEF, 0xE1))
+  $tb.VerticalAlignment = [Windows.VerticalAlignment]::Center
+  $border.Child = $tb
+  return $border
+}
+
+function Update-HermesText {
+  # texto plano del bloque Hermes (mismo formato que la vieja línea; va a overlay.state.json y "Copiar resumen")
   $ag = [int]$script:HermesAgents
   $spend = $null
   if ($script:HermesSpendOk) { $spend = "$(Fmt-Tokens $script:HermesTodayTokens) tok" }
@@ -1120,15 +1263,73 @@ function Update-HermesUi {
       if ($ag -eq 1) { $word = 'activo' }
       $namesText = "Hermes ${ag} $word"
     }
-    if ($spend) { $HermesLine.Text = "$namesText · hoy $spend" }
-    else { $HermesLine.Text = "$namesText · hoy sin datos" }
-    $HermesLine.Foreground = Brush ([Windows.Media.Color]::FromRgb(0xF5, 0xB5, 0x44))
+    if ($spend) { return "$namesText · hoy $spend" }
+    return "$namesText · hoy sin datos"
   } elseif ($spend) {
-    $HermesLine.Text = "Hermes hoy: $spend"
-    $HermesLine.Foreground = Brush ([Windows.Media.Color]::FromArgb(0x80, 0xFF, 0xFF, 0xFF))
+    return "Hermes hoy: $spend"
+  }
+  return 'Hermes hoy: sin datos'
+}
+
+function Update-HermesUi {
+  $hTip = Get-HermesTip
+  $CrewHeader.ToolTip = $hTip
+  $CrewLabel.ToolTip = $hTip
+  $CrewChips.ToolTip = $hTip
+  $StatusPill.ToolTip = $hTip
+
+  # tokens de Hermes hoy, a la derecha de TRIPULACIÓN
+  if ($script:HermesSpendOk) {
+    $CrewTokens.Text = "Hermes hoy $(Fmt-Tokens $script:HermesTodayTokens) tok"
+    $CrewTokens.Foreground = Brush ([Windows.Media.Color]::FromRgb(0xC9, 0xB9, 0x9E))
   } else {
-    $HermesLine.Text = 'Hermes hoy: sin datos'
-    $HermesLine.Foreground = Brush ([Windows.Media.Color]::FromArgb(0x66, 0xFF, 0xFF, 0xFF))
+    $CrewTokens.Text = 'Hermes hoy sin datos'
+    $CrewTokens.Foreground = Brush ([Windows.Media.Color]::FromRgb(0x9C, 0x8A, 0x6F))
+  }
+  $CrewTokens.ToolTip = Get-HermesSpendTip
+
+  $script:HermesText = Update-HermesText
+
+  # chips de la tripulación (árbol de decisión de la spec §7)
+  $CrewChips.Children.Clear()
+  $w = [int]$script:HermesActiveWindow
+  if ($w -le 0) { $w = 150 }
+  $names = @($script:HermesActiveNames | Where-Object { $_ })
+  $MAX = [int]$script:CrewMaxChips
+  if ($script:HermesSource -eq 'none') {
+    $chip = New-CrewChip 'generico' 'Hermes sin gateway' $true
+    $chip.ToolTip = $hTip
+    [void]$CrewChips.Children.Add($chip)
+  } elseif ($names.Count -ge 1) {
+    foreach ($slug in @($names | Select-Object -First $MAX)) {
+      $alias = Get-HermesShortName ([string]$slug)
+      if (-not $alias) { $alias = [string]$slug }
+      $chip = New-CrewChip ([string]$slug) $alias $false
+      $chip.ToolTip = "Hermes: $slug activo en los últimos $w s"
+      [void]$CrewChips.Children.Add($chip)
+    }
+    if ($names.Count -gt $MAX) {
+      $more = $names.Count - $MAX
+      $hidden = @()
+      foreach ($slug in @($names | Select-Object -Skip $MAX)) {
+        $a = Get-HermesShortName ([string]$slug)
+        if ($a) { $hidden += $a }
+      }
+      $mc = New-CrewMore $more
+      if ($hidden.Count -gt 0) { $mc.ToolTip = "y $more más: $($hidden -join ', ')" }
+      [void]$CrewChips.Children.Add($mc)
+    }
+  } elseif ([int]$script:HermesAgents -gt 0) {
+    $ag = [int]$script:HermesAgents
+    $word = 'activos'
+    if ($ag -eq 1) { $word = 'activo' }
+    $chip = New-CrewChip 'generico' "Hermes $ag $word" $true
+    $chip.ToolTip = $hTip
+    [void]$CrewChips.Children.Add($chip)
+  } else {
+    $chip = New-CrewChip 'generico' 'sin actividad' $true "en los últimos $w s"
+    $chip.ToolTip = $hTip
+    [void]$CrewChips.Children.Add($chip)
   }
   Update-RootTip
 }
@@ -1346,11 +1547,22 @@ $miHide = [Windows.Controls.MenuItem]::new(); $miHide.Header = 'Ocultar a la ban
 $miHide.Add_Click({ Hide-Widget })
 $miCopy = [Windows.Controls.MenuItem]::new(); $miCopy.Header = 'Copiar resumen'
 $miCopy.Add_Click({
+  $crewTxt = 'sin actividad'
+  if ($script:HermesSource -eq 'none') {
+    $crewTxt = 'Hermes sin gateway'
+  } elseif (@($script:HermesActiveNames).Count -ge 1) {
+    $al = @()
+    foreach ($n in @($script:HermesActiveNames)) {
+      $a = Get-HermesShortName ([string]$n)
+      if ($a) { $al += $a }
+    }
+    if ($al.Count -ge 1) { $crewTxt = $al -join ', ' }
+  }
   $txt = @(
     "Sesión: $($SessionTokens.Text) ($($SessionCost.Text))",
     "Hoy: $($TodayTokens.Text) ($($TodayCost.Text))",
     "Go 5h: $($PctRolling.Text)  Semana: $($PctWeekly.Text)  Mes: $($PctMonthly.Text)",
-    $HermesLine.Text
+    "Tripulación: $crewTxt · $($CrewTokens.Text)"
   ) -join [Environment]::NewLine
   try { [Windows.Clipboard]::SetText($txt) } catch { }
 })
@@ -1451,7 +1663,7 @@ $timer.Add_Tick({
         hermesTodaySessions = [int]$script:HermesTodaySessions
         hermesActiveNames = @($script:HermesActiveNames)
         hermesActiveWindow = [int]$script:HermesActiveWindow
-        hermesText = $HermesLine.Text
+        hermesText = $script:HermesText
       } | ConvertTo-Json -Compress | Set-Content $script:StatePath -Encoding UTF8
     } catch { }
     }
@@ -1465,7 +1677,7 @@ if ($Demo) {
   $script:Go = @{
     rolling = @{ percent = 42; limited = $false; resetsAt = (Get-Date).AddHours(2).ToString('o') }
     weekly  = @{ percent = 68; limited = $false; resetsAt = (Get-Date).AddDays(2).ToString('o') }
-    monthly = @{ percent = 91; limited = $true;  resetsAt = (Get-Date).AddDays(20).ToString('o') }
+    monthly = @{ percent = 91; limited = $false; resetsAt = (Get-Date).AddDays(20).ToString('o') }
   }
   $script:GoSource = 'local'
   $script:GoState = 'ok'

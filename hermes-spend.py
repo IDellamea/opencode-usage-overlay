@@ -1,0 +1,191 @@
+#!/usr/bin/env python3
+"""Agregado read-only del gasto de Hermes de hoy (tokens/costo) y de los
+perfiles con actividad reciente (para mostrar los agentes activos).
+
+Lo invoca overlay.ps1 cada ~60 s con el Python de Hermes. Abre cada state.db
+(raiz y profiles/*/state.db) en modo read-only (URI mode=ro) con timeout corto,
+solo lee columnas numericas/fechas de la tabla `sessions` y devuelve UNA linea
+JSON por stdout. No escribe en ninguna base, no abre mensajes ni prompts.
+
+Criterio de "hoy" (documentado tambien en README.md):
+  - sesiones con `coalesce(last_activity_at, started_at) >= medianoche local`
+  - `archived = 0` (se excluyen los segmentos archivados por compresion)
+  - NO se descartan las sesiones `hidden = 1`: son consumo real (p. ej. el chat
+    del bot orquestador esta oculto en la lista pero gasta tokens)
+  - tokens = input_tokens + output_tokens + reasoning_tokens
+    (cache_read_tokens se informa aparte, sin sumar)
+  - costo_estimado = sum(estimated_cost_usd); actual = sum(actual_cost_usd)
+    (dato interno: el widget NO lo muestra en pantalla)
+  - "profiles" = cantidad de bases de perfil con al menos una sesion contada
+
+Agentes activos ("active"):
+  - perfiles cuyo `MAX(coalesce(last_activity_at, started_at))` cae dentro de
+    la ventana de ACTIVEWIN_S segundos (150 s por defecto, ajustable con
+    --active-window=<seg>), ordenados del mas reciente al mas viejo
+  - slug = nombre del directorio del perfil; la base raiz se informa 'default'
+  - incluye sesiones hidden (el chat del orquestador esta oculto y trabaja)
+
+Uso:  <python> hermes-spend.py [--home=<dir hermes>] [--active-window=<seg>]
+Salida: {"ok": true, "day": "YYYY-MM-DD", "since": <epoch>, "tokens": N,
+         "cacheRead": N, "costUsd": F, "actualCostUsd": F, "sessions": N,
+         "profiles": N, "dbFiles": N, "activeWindowS": 150,
+         "active": ["perfil", ...]}  (o {"ok": false, "error": "..."})
+
+El Hermes home es %LOCALAPPDATA%\\hermes (no se usa HERMES_HOME: el widget
+agrega TODOS los perfiles, no solo el activo). --home solo sirve para pruebas.
+"""
+import datetime
+import json
+import os
+import sqlite3
+import sys
+import time
+
+TIMEOUT_S = 0.5
+ACTIVE_WIN_S = 150
+
+SQL = (
+    "SELECT COUNT(*), "
+    "COALESCE(SUM(COALESCE(input_tokens,0) + COALESCE(output_tokens,0) + COALESCE(reasoning_tokens,0)), 0), "
+    "COALESCE(SUM(COALESCE(cache_read_tokens,0)), 0), "
+    "COALESCE(SUM(COALESCE(estimated_cost_usd,0)), 0), "
+    "COALESCE(SUM(COALESCE(actual_cost_usd,0)), 0) "
+    "FROM sessions "
+    "WHERE COALESCE(last_activity_at, started_at) >= ? AND COALESCE(archived, 0) = 0"
+)
+
+SQL_ACTIVE = (
+    "SELECT MAX(COALESCE(last_activity_at, started_at)) FROM sessions "
+    "WHERE COALESCE(last_activity_at, started_at) >= ? AND COALESCE(archived, 0) = 0 "
+    "AND COALESCE(hidden, 0) IN (0, 1)"
+)
+
+
+def hermes_home():
+    for arg in sys.argv[1:]:
+        if arg.startswith("--home="):
+            return arg.split("=", 1)[1]
+    local = os.environ.get("LOCALAPPDATA") or os.path.expanduser("~")
+    return os.path.join(local, "hermes")
+
+
+def active_window():
+    win = ACTIVE_WIN_S
+    for arg in sys.argv[1:]:
+        if arg.startswith("--active-window="):
+            try:
+                win = int(arg.split("=", 1)[1])
+            except ValueError:
+                win = ACTIVE_WIN_S
+    if win < 15:
+        win = 15
+    if win > 3600:
+        win = 3600
+    return win
+
+
+def db_entries(home):
+    """Devuelve [(slug, ruta)]; la base raiz se informa como 'default'."""
+    out = []
+    root = os.path.join(home, "state.db")
+    if os.path.isfile(root):
+        out.append(("default", root))
+    pdir = os.path.join(home, "profiles")
+    try:
+        names = sorted(os.listdir(pdir))
+    except OSError:
+        names = []
+    for name in names:
+        db = os.path.join(pdir, name, "state.db")
+        if os.path.isfile(db):
+            out.append((name, db))
+    return out
+
+
+def ro_uri(path):
+    p = path.replace("\\", "/")
+    if not p.startswith("/"):
+        p = "/" + p
+    return "file:" + p + "?mode=ro&immutable=0"
+
+
+def since_local_midnight():
+    now = datetime.datetime.now()
+    midnight = datetime.datetime.combine(now.date(), datetime.time.min)
+    return midnight.timestamp()
+
+
+def main():
+    home = hermes_home()
+    since = since_local_midnight()
+    win = active_window()
+    active_since = time.time() - win
+    entries = db_entries(home)
+    dbs = [p for _, p in entries]
+    tokens = 0
+    cache_read = 0
+    cost = 0.0
+    actual = 0.0
+    sessions = 0
+    profiles = 0
+    errors = 0
+    active = []
+    for slug, db in entries:
+        conn = None
+        try:
+            conn = sqlite3.connect(ro_uri(db), uri=True, timeout=TIMEOUT_S)
+            row = conn.execute(SQL, (since,)).fetchone()
+            n = int(row[0] or 0)
+            if n > 0:
+                profiles += 1
+                sessions += n
+                tokens += int(row[1] or 0)
+                cache_read += int(row[2] or 0)
+                cost += float(row[3] or 0.0)
+                actual += float(row[4] or 0.0)
+            arow = conn.execute(SQL_ACTIVE, (active_since,)).fetchone()
+            last = float(arow[0]) if arow and arow[0] is not None else None
+            if last is not None and last >= active_since:
+                active.append((last, slug))
+        except Exception:
+            errors += 1
+        finally:
+            if conn is not None:
+                try:
+                    conn.close()
+                except Exception:
+                    pass
+    active.sort(key=lambda item: item[0], reverse=True)
+    active_names = []
+    seen = set()
+    for _, slug in active:
+        if slug not in seen:
+            seen.add(slug)
+            active_names.append(slug)
+    ok = len(dbs) > 0 and (profiles > 0 or errors < len(dbs))
+    today = datetime.date.today().isoformat()
+    out = {
+        "ok": bool(ok),
+        "day": today,
+        "since": int(since),
+        "tokens": int(tokens),
+        "cacheRead": int(cache_read),
+        "costUsd": round(cost, 6),
+        "actualCostUsd": round(actual, 6),
+        "sessions": int(sessions),
+        "profiles": int(profiles),
+        "dbFiles": len(dbs),
+        "errors": int(errors),
+        "activeWindowS": int(win),
+        "active": active_names,
+    }
+    if not ok:
+        out["error"] = "sin bases legibles" if not dbs else "ninguna base respondio"
+    sys.stdout.write(json.dumps(out, separators=(",", ":")) + "\n")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception as exc:  # nunca tirar stacktrace a la salida del widget
+        sys.stdout.write(json.dumps({"ok": False, "error": str(exc)[:200]}) + "\n")

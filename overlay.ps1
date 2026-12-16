@@ -344,6 +344,8 @@ $xaml = @'
 
       <TextBlock x:Name="Footnote" Text=" " FontSize="9.5" Foreground="#59FFFFFF" Margin="0,9,0,0"
                  TextTrimming="CharacterEllipsis"/>
+      <TextBlock x:Name="HermesLine" Text="Hermes hoy: sin datos" FontSize="9.5" Foreground="#80FFFFFF" Margin="0,3,0,0"
+                 TextTrimming="CharacterEllipsis"/>
       </StackPanel>
     </StackPanel>
   </Border>
@@ -370,6 +372,7 @@ $TodayCost     = $win.FindName('TodayCost')
 $Sep           = $win.FindName('Sep')
 $Meters        = $win.FindName('Meters')
 $Footnote      = $win.FindName('Footnote')
+$HermesLine    = $win.FindName('HermesLine')
 $Details       = $win.FindName('Details')
 $LabelSession  = $win.FindName('LabelSession')
 $LabelToday    = $win.FindName('LabelToday')
@@ -395,13 +398,29 @@ if ([bool]$script:Settings.collapsed) { $Details.Visibility = [Windows.Visibilit
 # position: restore or bottom-right
 $wa = [Windows.SystemParameters]::WorkArea
 $win.WindowStartupLocation = 'Manual'
-if ($script:Settings.left -ne $null -and $script:Settings.top -ne $null) {
+$script:PosFromSettings = ($script:Settings.left -ne $null -and $script:Settings.top -ne $null)
+if ($script:PosFromSettings) {
   $win.Left = [double]$script:Settings.left
   $win.Top  = [double]$script:Settings.top
 } else {
   $win.Left = $wa.Right - 332 - 24
-  $win.Top  = $wa.Bottom - 213 - 16
+  $win.Top  = $wa.Bottom - 247 - 16
 }
+# con SizeToContent la altura real recién se conoce al cargar: ajustar para no
+# quedar debajo de la barra de tareas (la línea de Hermes agregó alto)
+$win.Add_Loaded({
+  try {
+    $wa2 = [Windows.SystemParameters]::WorkArea
+    $h = $win.ActualHeight
+    $w = $win.ActualWidth
+    if (-not $script:PosFromSettings) {
+      $win.Left = $wa2.Right - $w - 24
+      $win.Top  = $wa2.Bottom - $h - 16
+    } elseif (($win.Top + $h) -gt $wa2.Bottom) {
+      $win.Top = [Math]::Max($wa2.Top, $wa2.Bottom - $h - 16)
+    }
+  } catch { }
+})
 
 # ---------------------------------------------------------------- animations
 function Start-Pulse($element, [double]$low = 0.25) {
@@ -460,6 +479,36 @@ $script:TodayBaseCost    = 0
 $script:TodayBaseId      = $null
 $script:TodayBaseSessionTokens = 0
 $script:TodayBaseSessionCost   = 0
+$script:RootTipBase = ''
+
+# Hermes: actividad del gateway (loopback) y gasto del dia (state.db read-only)
+$script:HermesHome       = Join-Path $env:LOCALAPPDATA 'hermes'
+$script:HermesStatePath  = Join-Path $script:HermesHome 'gateway_state.json'
+$script:HermesSpendPath  = Join-Path $PSScriptRoot 'hermes-spend.py'
+$script:HermesUrl        = $null
+$script:HermesPortsAt    = [DateTime]::MinValue
+$script:HermesLastPoll   = [DateTime]::MinValue
+$script:HermesOnline     = $false
+$script:HermesBusy       = $false
+$script:HermesAgents     = 0
+$script:HermesSessions   = 0
+$script:HermesStateName  = ''
+$script:HermesSource     = 'none'   # http | state | none
+$script:HermesUpdatedAt  = $null
+$script:HermesTodayTokens    = 0.0
+$script:HermesTodayCache     = 0.0
+$script:HermesTodayCostUsd   = 0.0
+$script:HermesTodaySessions  = 0
+$script:HermesTodayProfiles  = 0
+$script:HermesActiveNames    = @()
+$script:HermesActiveWindow   = 150
+$script:HermesSpendOk    = $false
+$script:HermesSpendNote  = ''
+$script:HermesSpendProc  = $null
+$script:HermesSpendStarted   = [DateTime]::MinValue
+$script:HermesLastSpendTry   = [DateTime]::MinValue
+$script:HermesPython         = $null
+$script:HermesPythonChecked  = $false
 
 # ---------------------------------------------------------------- ui helpers
 function Get-OfflineReason {
@@ -484,7 +533,7 @@ function Set-Status {
     $StatusText.Text = 'límite'
     $StatusDot.Fill = Brush ([Windows.Media.Color]::FromRgb(0xF1, 0x5B, 0x5B))
     Stop-Pulse $StatusDot
-  } elseif ($script:Busy) {
+  } elseif ($script:Busy -or $script:HermesBusy) {
     $StatusText.Text = 'trabajando'
     $StatusDot.Fill = Brush ([Windows.Media.Color]::FromRgb(0xF5, 0xB5, 0x44))
     Start-Pulse $StatusDot 0.25
@@ -809,7 +858,7 @@ function Update-Local {
     Set-Online $true
     Set-Status
 
-    $Root.ToolTip = @(
+    $script:RootTipBase = @(
       "Modelo: $($s.model.providerID)/$($s.model.id)"
       "Entrada: $(Fmt-Tokens ([double]$t.input))"
       "Salida: $(Fmt-Tokens ([double]$t.output))"
@@ -817,6 +866,7 @@ function Update-Local {
       "Caché leída: $(Fmt-Tokens ([double]$t.cache.read))"
       "Caché escrita: $(Fmt-Tokens ([double]$t.cache.write))"
     ) -join [Environment]::NewLine
+    Update-RootTip
   } catch {
     Set-Online $false
   }
@@ -853,6 +903,400 @@ function Update-Today {
     $script:TodayNote = 'sin datos de hoy'
     Update-Footnote
   }
+}
+
+# ---------------------------------------------------------------- hermes
+function Read-HermesGatewayState {
+  try {
+    if (-not (Test-Path $script:HermesStatePath)) { return $null }
+    return (Get-Content $script:HermesStatePath -Raw -ErrorAction Stop | ConvertFrom-Json)
+  } catch { return $null }
+}
+
+function Get-HermesLoopbackPorts([int]$gwPid) {
+  # Puertos en LISTEN del PID del gateway, solo direcciones loopback.
+  $ports = New-Object System.Collections.Generic.List[int]
+  if ($gwPid -le 0) { return @() }
+  $ok = $false
+  try {
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName = 'netstat.exe'
+    $psi.Arguments = '-ano -p TCP'
+    $psi.UseShellExecute = $false
+    $psi.RedirectStandardOutput = $true
+    $psi.CreateNoWindow = $true
+    $p = [System.Diagnostics.Process]::Start($psi)
+    $txt = $p.StandardOutput.ReadToEnd()
+    [void]$p.WaitForExit(1500)
+    try { $p.Dispose() } catch { }
+    foreach ($line in ($txt -split "`r?`n")) {
+      $m = [regex]::Match($line, '^\s*TCP\s+(\S+):(\d+)\s+\S+\s+LISTENING\s+(\d+)\s*$')
+      if (-not $m.Success) { continue }
+      if ([int]$m.Groups[3].Value -ne $gwPid) { continue }
+      $addr = $m.Groups[1].Value
+      if (@('127.0.0.1', '[::1]', '::1') -notcontains $addr) { continue }
+      $port = 0
+      if ([int]::TryParse($m.Groups[2].Value, [ref]$port) -and $port -ge 1 -and $port -le 65535) {
+        if (-not $ports.Contains($port)) { $ports.Add($port) }
+      }
+    }
+    $ok = $true
+  } catch { $ok = $false }
+  if (-not $ok) {
+    # equivalente lento pero nativo de Windows (por si netstat no está)
+    try {
+      foreach ($c in @(Get-NetTCPConnection -State Listen -OwningProcess $gwPid -ErrorAction SilentlyContinue)) {
+        if (-not $c) { continue }
+        $addr = [string]$c.LocalAddress
+        if (@('127.0.0.1', '::1', '[::1]') -notcontains $addr) { continue }
+        $port = [int]$c.LocalPort
+        if ($port -ge 1 -and $port -le 65535 -and -not $ports.Contains($port)) { $ports.Add($port) }
+      }
+    } catch { }
+  }
+  return @($ports)
+}
+
+function Get-HermesCandidateBases([int]$gwPid) {
+  $out = @()
+  foreach ($port in @(Get-HermesLoopbackPorts $gwPid)) {
+    $b = Test-LoopbackBaseUrl ("http://127.0.0.1:$port")
+    if ($b) { $out += $b }
+  }
+  return $out
+}
+
+function Test-HermesStatus([string]$base) {
+  # GET /api/status del gateway local: solo loopback (base ya validada),
+  # sin auth, sin cookies, sin headers extra. 200 + JSON con gateway_running.
+  if (-not (Test-LoopbackBaseUrl $base)) { return $null }
+  $resp = $null
+  try {
+    $req = [System.Net.HttpWebRequest]::Create($base + '/api/status')
+    $req.Method = 'GET'
+    $req.Timeout = 500
+    $req.ReadWriteTimeout = 500
+    $req.Proxy = $null
+    $req.KeepAlive = $false
+    $req.AllowAutoRedirect = $false
+    $resp = $req.GetResponse()
+    if ([int]$resp.StatusCode -ne 200) { return $null }
+    $sr = New-Object System.IO.StreamReader($resp.GetResponseStream())
+    $txt = $sr.ReadToEnd()
+    $sr.Close()
+    if (-not $txt) { return $null }
+    $obj = $txt | ConvertFrom-Json
+    if ($null -eq $obj) { return $null }
+    if (-not ($obj.PSObject.Properties.Name -contains 'gateway_running')) { return $null }
+    return $obj
+  } catch {
+    return $null
+  } finally {
+    if ($resp) { try { $resp.Close() } catch { } }
+  }
+}
+
+function Get-HermesHttpStatus {
+  # Puerto dinamico: se cachea ~60 s y se redescubre ante fallo.
+  $st = Read-HermesGatewayState
+  $gwPid = 0
+  if ($st -and $null -ne $st.pid) { try { $gwPid = [int]$st.pid } catch { $gwPid = 0 } }
+  $rediscover = (-not $script:HermesUrl) -or (((Get-Date) - $script:HermesPortsAt).TotalSeconds -ge 60)
+  if ($rediscover) {
+    $script:HermesPortsAt = Get-Date
+    $script:HermesUrl = $null
+    if ($gwPid -gt 0) {
+      foreach ($base in @(Get-HermesCandidateBases $gwPid)) {
+        $o = Test-HermesStatus $base
+        if ($o) { $script:HermesUrl = $base; return $o }
+      }
+    }
+    return $null
+  }
+  $o = Test-HermesStatus $script:HermesUrl
+  if ($o) { return $o }
+  # el puerto cacheado dejó de responder: redescubrir ahora (una vez)
+  $script:HermesUrl = $null
+  $script:HermesPortsAt = Get-Date
+  if ($gwPid -gt 0) {
+    foreach ($base in @(Get-HermesCandidateBases $gwPid)) {
+      $o = Test-HermesStatus $base
+      if ($o) { $script:HermesUrl = $base; return $o }
+    }
+  }
+  return $null
+}
+
+function Get-HermesSpendTip {
+  if (-not $script:HermesSpendOk) {
+    if ($script:HermesSpendNote) { return "Hermes hoy: sin datos ($($script:HermesSpendNote))" }
+    return 'Hermes hoy: sin datos'
+  }
+  return "Hermes hoy: $(Fmt-Tokens $script:HermesTodayTokens) tok (entrada+salida+razonamiento) · $($script:HermesTodayProfiles) perfiles con actividad, $($script:HermesTodaySessions) sesiones · caché leída $(Fmt-Tokens $script:HermesTodayCache) · state.db read-only (coalesce(last_activity_at,started_at) >= 00:00 local, archived=0, incluye sesiones hidden)"
+}
+
+function Get-HermesShortName([string]$slug) {
+  $s = ([string]$slug).Trim().ToLowerInvariant()
+  if (-not $s) { return '' }
+  $i = $s.IndexOf('-')
+  if ($i -gt 0) { return $s.Substring(0, $i) }
+  return $s
+}
+
+function Get-HermesNamesText([int]$agents) {
+  # "Hermes 3: luffy, zoro, robin" (alias cortos; recorta con … si no entra)
+  $aliases = @()
+  foreach ($n in @($script:HermesActiveNames)) {
+    $a = Get-HermesShortName ([string]$n)
+    if ($a) { $aliases += $a }
+  }
+  if ($aliases.Count -lt 1) { return '' }
+  $head = "Hermes ${agents}: "
+  $max = 40 - $head.Length
+  if ($max -lt 6) { $max = 6 }
+  $acc = ''
+  $cut = $false
+  foreach ($a in $aliases) {
+    $cand = if ($acc) { "$acc, $a" } else { $a }
+    if ($cand.Length -gt $max -and $acc) { $cut = $true; break }
+    $acc = $cand
+  }
+  if ($cut) { $acc = $acc + '…' }
+  return ($head + $acc)
+}
+
+function Get-HermesTip {
+  $lines = @()
+  if ($script:HermesSource -eq 'none') {
+    $lines += 'Hermes: sin gateway'
+  } else {
+    $src = 'GET /api/status local (loopback, sin auth)'
+    if ($script:HermesSource -eq 'state') { $src = 'gateway_state.json (fallback)' }
+    $gst = $script:HermesStateName
+    if (-not $gst) { $gst = 'running' }
+    $lines += "Hermes: gateway $gst · $($script:HermesAgents) agentes activos (gateway) · $($script:HermesSessions) sesiones activas · fuente: $src"
+    if ($script:HermesUpdatedAt) {
+      $when = [string]$script:HermesUpdatedAt
+      try { $when = [DateTimeOffset]::Parse($script:HermesUpdatedAt, $inv).ToLocalTime().ToString('HH:mm:ss', $inv) } catch { }
+      $lines += "Hermes gateway actualizado: $when"
+    }
+  }
+  if ($script:HermesSpendOk) {
+    $w = [int]$script:HermesActiveWindow
+    if ($w -le 0) { $w = 150 }
+    $names = @($script:HermesActiveNames)
+    if ($names.Count -gt 0) {
+      $lines += "Hermes perfiles con actividad en los últimos $w s: $($names -join ', ')"
+    } else {
+      $lines += "Hermes perfiles con actividad en los últimos $w s: ninguno"
+    }
+  }
+  $lines += (Get-HermesSpendTip)
+  return ($lines -join [Environment]::NewLine)
+}
+
+function Update-RootTip {
+  $tip = $script:RootTipBase
+  if ($script:HermesSource -ne 'none' -or $script:HermesSpendOk) {
+    $h = Get-HermesTip
+    if ($h) {
+      if ($tip) { $tip = $tip + [Environment]::NewLine + [Environment]::NewLine + $h } else { $tip = $h }
+    }
+  }
+  if ($tip) { $Root.ToolTip = $tip } else { $Root.ToolTip = $null }
+}
+
+function Update-HermesUi {
+  $hTip = Get-HermesTip
+  $HermesLine.ToolTip = $hTip
+  $StatusPill.ToolTip = $hTip
+  $ag = [int]$script:HermesAgents
+  $spend = $null
+  if ($script:HermesSpendOk) { $spend = "$(Fmt-Tokens $script:HermesTodayTokens) tok" }
+  if ($script:HermesOnline -and $ag -gt 0) {
+    $namesText = Get-HermesNamesText $ag
+    if (-not $namesText) {
+      $word = 'activos'
+      if ($ag -eq 1) { $word = 'activo' }
+      $namesText = "Hermes ${ag} $word"
+    }
+    if ($spend) { $HermesLine.Text = "$namesText · hoy $spend" }
+    else { $HermesLine.Text = "$namesText · hoy sin datos" }
+    $HermesLine.Foreground = Brush ([Windows.Media.Color]::FromRgb(0xF5, 0xB5, 0x44))
+  } elseif ($spend) {
+    $HermesLine.Text = "Hermes hoy: $spend"
+    $HermesLine.Foreground = Brush ([Windows.Media.Color]::FromArgb(0x80, 0xFF, 0xFF, 0xFF))
+  } else {
+    $HermesLine.Text = 'Hermes hoy: sin datos'
+    $HermesLine.Foreground = Brush ([Windows.Media.Color]::FromArgb(0x66, 0xFF, 0xFF, 0xFF))
+  }
+  Update-RootTip
+}
+
+function Update-HermesActivity {
+  $script:HermesLastPoll = Get-Date
+  $o = Get-HermesHttpStatus
+  if ($o) {
+    $running = $true
+    if ($o.PSObject.Properties.Name -contains 'gateway_running') { $running = [bool]$o.gateway_running }
+    $busyFlag = $false
+    if ($o.PSObject.Properties.Name -contains 'gateway_busy') { $busyFlag = [bool]$o.gateway_busy }
+    $agents = 0; try { $agents = [int]$o.active_agents } catch { $agents = 0 }
+    $sessions = 0; try { $sessions = [int]$o.active_sessions } catch { $sessions = 0 }
+    if ($agents -lt 0) { $agents = 0 }
+    if ($sessions -lt 0) { $sessions = 0 }
+    $script:HermesOnline = $running
+    $script:HermesAgents = $agents
+    $script:HermesSessions = $sessions
+    $script:HermesBusy = ($running -and ($busyFlag -or $agents -gt 0 -or $sessions -gt 0))
+    $script:HermesSource = 'http'
+    $script:HermesStateName = [string]$o.gateway_state
+    $script:HermesUpdatedAt = [string]$o.gateway_updated_at
+  } else {
+    # fallback: gateway_state.json (solo si el PID del gateway sigue vivo)
+    $st = Read-HermesGatewayState
+    $gwPid = 0
+    if ($st -and $null -ne $st.pid) { try { $gwPid = [int]$st.pid } catch { $gwPid = 0 } }
+    $alive = $false
+    if ($gwPid -gt 0) {
+      try { $alive = ($null -ne (Get-Process -Id $gwPid -ErrorAction SilentlyContinue)) } catch { $alive = $false }
+    }
+    if ($st -and $alive -and [string]$st.gateway_state -eq 'running') {
+      $agents = 0; try { $agents = [int]$st.active_agents } catch { $agents = 0 }
+      if ($agents -lt 0) { $agents = 0 }
+      $script:HermesOnline = $true
+      $script:HermesAgents = $agents
+      $script:HermesSessions = 0
+      $script:HermesBusy = ($agents -gt 0)
+      $script:HermesSource = 'state'
+      $script:HermesStateName = [string]$st.gateway_state
+      $script:HermesUpdatedAt = [string]$st.updated_at
+    } else {
+      $script:HermesOnline = $false
+      $script:HermesAgents = 0
+      $script:HermesSessions = 0
+      $script:HermesBusy = $false
+      $script:HermesSource = 'none'
+      $script:HermesStateName = ''
+      $script:HermesUpdatedAt = $null
+    }
+  }
+  Update-HermesUi
+  Set-Status
+}
+
+function Find-HermesPython {
+  if ($script:HermesPythonChecked) { return $script:HermesPython }
+  $script:HermesPythonChecked = $true
+  try {
+    $tools = Join-Path $script:HermesHome 'tools'
+    if (Test-Path $tools) {
+      $dirs = @(Get-ChildItem -Path $tools -Directory -Filter 'python-*' -ErrorAction SilentlyContinue | Sort-Object Name -Descending)
+      foreach ($d in $dirs) {
+        $exe = Join-Path $d.FullName 'python.exe'
+        if (Test-Path $exe) { $script:HermesPython = $exe; break }
+      }
+    }
+  } catch { }
+  if (-not $script:HermesPython) {
+    try {
+      $cmd = Get-Command python.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+      if ($cmd -and $cmd.Source -and $cmd.Source -notlike '*WindowsApps*') { $script:HermesPython = [string]$cmd.Source }
+    } catch { }
+  }
+  return $script:HermesPython
+}
+
+function Start-HermesSpend {
+  $script:HermesLastSpendTry = Get-Date
+  if ($null -ne $script:HermesSpendProc) { return }
+  if (-not (Test-Path $script:HermesSpendPath)) {
+    $script:HermesSpendOk = $false
+    $script:HermesSpendNote = 'falta hermes-spend.py'
+    Update-HermesUi
+    return
+  }
+  $py = Find-HermesPython
+  if (-not $py) {
+    $script:HermesSpendOk = $false
+    $script:HermesSpendNote = 'sin python'
+    Update-HermesUi
+    return
+  }
+  try {
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName = $py
+    $psi.Arguments = '"' + $script:HermesSpendPath + '"'
+    $psi.UseShellExecute = $false
+    $psi.CreateNoWindow = $true
+    $psi.RedirectStandardOutput = $true
+    $psi.RedirectStandardError = $true
+    $psi.WorkingDirectory = $PSScriptRoot
+    $script:HermesSpendProc = [System.Diagnostics.Process]::Start($psi)
+    $script:HermesSpendStarted = Get-Date
+  } catch {
+    $script:HermesSpendProc = $null
+    $script:HermesSpendOk = $false
+    $script:HermesSpendNote = 'no se pudo lanzar el helper'
+    Update-HermesUi
+  }
+}
+
+function Stop-HermesSpendProc([bool]$kill) {
+  $p = $script:HermesSpendProc
+  $script:HermesSpendProc = $null
+  if ($null -eq $p) { return }
+  if ($kill) { try { if (-not $p.HasExited) { $p.Kill() } } catch { } }
+  try { $p.Dispose() } catch { }
+}
+
+function Check-HermesSpend {
+  $p = $script:HermesSpendProc
+  if ($null -eq $p) { return }
+  if (-not $p.HasExited) {
+    if (((Get-Date) - $script:HermesSpendStarted).TotalSeconds -gt 20) {
+      Stop-HermesSpendProc $true
+      $script:HermesSpendOk = $false
+      $script:HermesSpendNote = 'helper demorado'
+      Update-HermesUi
+    }
+    return
+  }
+  $txt = ''
+  try { $txt = $p.StandardOutput.ReadToEnd() } catch { $txt = '' }
+  try { [void]$p.StandardError.ReadToEnd() } catch { }
+  Stop-HermesSpendProc $false
+  $obj = $null
+  try { if ($txt) { $obj = ($txt.Trim() | ConvertFrom-Json) } } catch { $obj = $null }
+  if ($obj -and $obj.ok) {
+    $script:HermesSpendOk = $true
+    $script:HermesSpendNote = ''
+    $script:HermesTodayTokens = [double]$obj.tokens
+    $script:HermesTodayCostUsd = [double]$obj.costUsd
+    $script:HermesTodayProfiles = [int]$obj.profiles
+    $script:HermesTodaySessions = [int]$obj.sessions
+    $script:HermesTodayCache = [double]$obj.cacheRead
+    $names = @()
+    if ($obj.PSObject.Properties.Name -contains 'active') {
+      foreach ($n in @($obj.active)) { if ($n) { $names += [string]$n } }
+    }
+    $script:HermesActiveNames = @($names)
+    $win = 150
+    if ($obj.PSObject.Properties.Name -contains 'activeWindowS') {
+      try { $win = [int]$obj.activeWindowS } catch { $win = 150 }
+    }
+    $script:HermesActiveWindow = $win
+  } else {
+    $script:HermesSpendOk = $false
+    $script:HermesTodayTokens = 0.0
+    $script:HermesTodayCostUsd = 0.0
+    $script:HermesTodayProfiles = 0
+    $script:HermesTodaySessions = 0
+    $script:HermesTodayCache = 0.0
+    $script:HermesActiveNames = @()
+    $script:HermesSpendNote = 'helper sin datos'
+  }
+  Update-HermesUi
 }
 
 # ---------------------------------------------------------------- ui actions
@@ -905,7 +1349,8 @@ $miCopy.Add_Click({
   $txt = @(
     "Sesión: $($SessionTokens.Text) ($($SessionCost.Text))",
     "Hoy: $($TodayTokens.Text) ($($TodayCost.Text))",
-    "Go 5h: $($PctRolling.Text)  Semana: $($PctWeekly.Text)  Mes: $($PctMonthly.Text)"
+    "Go 5h: $($PctRolling.Text)  Semana: $($PctWeekly.Text)  Mes: $($PctMonthly.Text)",
+    $HermesLine.Text
   ) -join [Environment]::NewLine
   try { [Windows.Clipboard]::SetText($txt) } catch { }
 })
@@ -977,6 +1422,9 @@ $timer.Add_Tick({
       if (($script:Tick % 15) -eq 0 -or ((Get-Date) - $script:LastToday).TotalSeconds -ge 15) { Update-Today }
       if ($null -eq $script:GoTask -and ((Get-Date) - $script:LastGo).TotalSeconds -ge 60) { Start-GoFetch }
       Check-GoTask
+      if (((Get-Date) - $script:HermesLastPoll).TotalSeconds -ge 5) { Update-HermesActivity }
+      Check-HermesSpend
+      if ($null -eq $script:HermesSpendProc -and ((Get-Date) - $script:HermesLastSpendTry).TotalSeconds -ge 60) { Start-HermesSpend }
     }
 
     # re-apply bar widths once layout exists
@@ -994,6 +1442,16 @@ $timer.Add_Tick({
         sesId = $script:CurSessionId; sesTok = [Math]::Round($script:CurSessionTokens)
         baseId = $script:TodayBaseId; baseTok = [Math]::Round($script:TodayBaseSessionTokens)
         todayBase = [Math]::Round($script:TodayBaseTokens)
+        hermesOnline = $script:HermesOnline; hermesBusy = $script:HermesBusy
+        hermesAgents = [int]$script:HermesAgents; hermesSessions = [int]$script:HermesSessions
+        hermesSource = $script:HermesSource
+        hermesTodayTokens = [Math]::Round($script:HermesTodayTokens)
+        hermesTodayCostUsd = [Math]::Round([double]$script:HermesTodayCostUsd, 6)
+        hermesTodayProfiles = [int]$script:HermesTodayProfiles
+        hermesTodaySessions = [int]$script:HermesTodaySessions
+        hermesActiveNames = @($script:HermesActiveNames)
+        hermesActiveWindow = [int]$script:HermesActiveWindow
+        hermesText = $HermesLine.Text
       } | ConvertTo-Json -Compress | Set-Content $script:StatePath -Encoding UTF8
     } catch { }
     }
@@ -1018,6 +1476,22 @@ if ($Demo) {
   $TodayCost.Text = Fmt-Usd 1.87
   $script:TodayNote = '312 pasos hoy · caché 41.2 M'
   Update-Footnote
+  $script:HermesOnline = $true
+  $script:HermesBusy = $true
+  $script:HermesAgents = 3
+  $script:HermesSessions = 1
+  $script:HermesSource = 'http'
+  $script:HermesStateName = 'running'
+  $script:HermesUpdatedAt = (Get-Date).ToUniversalTime().ToString('o')
+  $script:HermesSpendOk = $true
+  $script:HermesTodayTokens = 8033213
+  $script:HermesTodayCostUsd = 0.0
+  $script:HermesTodayProfiles = 6
+  $script:HermesTodaySessions = 36
+  $script:HermesTodayCache = 182368512
+  $script:HermesActiveNames = @('luffy-orquestador', 'zoro-dev', 'robin-control')
+  $script:HermesActiveWindow = 150
+  Update-HermesUi
   Set-Online $true
   Apply-Go
   Set-Status
@@ -1025,6 +1499,8 @@ if ($Demo) {
   Update-Local
   Update-Today
   Start-GoFetch
+  Update-HermesActivity
+  Start-HermesSpend
 }
 $timer.Start()
 

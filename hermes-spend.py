@@ -31,6 +31,15 @@ Salida: {"ok": true, "day": "YYYY-MM-DD", "since": <epoch>, "tokens": N,
          "profiles": N, "dbFiles": N, "activeWindowS": 150,
          "active": ["perfil", ...]}  (o {"ok": false, "error": "..."})
 
+Modo validacion rapida (lo usa overlay.ps1 solo cuando cambia el mtime de un
+candidato a activo; no agrega el gasto del dia):
+  <python> hermes-spend.py --crew-activity [--only=slug1,slug2,...]
+Salida: {"ok": true, "activeWindowS": 150, "lastActivity": {"perfil": <epoch|null>, ...}}
+  "lastActivity" = MAX(coalesce(last_activity_at, started_at)) por perfil
+  (archived=0, incluye hidden), solo lectura. El widget compara ese epoch
+  contra la ventana activa: un toque de mantenimiento en state.db no cambia
+  last_activity_at, un turno real si.
+
 El Hermes home es %LOCALAPPDATA%\\hermes (no se usa HERMES_HOME: el widget
 agrega TODOS los perfiles, no solo el activo). --home solo sirve para pruebas.
 """
@@ -58,6 +67,11 @@ SQL_ACTIVE = (
     "SELECT MAX(COALESCE(last_activity_at, started_at)) FROM sessions "
     "WHERE COALESCE(last_activity_at, started_at) >= ? AND COALESCE(archived, 0) = 0 "
     "AND COALESCE(hidden, 0) IN (0, 1)"
+)
+
+SQL_LAST = (
+    "SELECT MAX(COALESCE(last_activity_at, started_at)) FROM sessions "
+    "WHERE COALESCE(archived, 0) = 0"
 )
 
 
@@ -113,6 +127,50 @@ def since_local_midnight():
     now = datetime.datetime.now()
     midnight = datetime.datetime.combine(now.date(), datetime.time.min)
     return midnight.timestamp()
+
+
+def only_slugs():
+    for arg in sys.argv[1:]:
+        if arg.startswith("--only="):
+            raw = arg.split("=", 1)[1]
+            return [s.strip() for s in raw.split(",") if s.strip()]
+    return None
+
+
+def main_crew_activity(home):
+    """Validacion read-only y rapida: ultima actividad por perfil (sin sumar gasto)."""
+    only = only_slugs()
+    entries = db_entries(home)
+    if only is not None:
+        wanted = set(only)
+        entries = [(slug, db) for slug, db in entries if slug in wanted]
+    win = active_window()
+    last_activity = {}
+    errors = 0
+    for slug, db in entries:
+        conn = None
+        try:
+            conn = sqlite3.connect(ro_uri(db), uri=True, timeout=TIMEOUT_S)
+            row = conn.execute(SQL_LAST).fetchone()
+            last_activity[slug] = float(row[0]) if row and row[0] is not None else None
+        except Exception:
+            errors += 1
+        finally:
+            if conn is not None:
+                try:
+                    conn.close()
+                except Exception:
+                    pass
+    ok = len(entries) > 0 and errors < len(entries)
+    out = {
+        "ok": bool(ok),
+        "activeWindowS": int(win),
+        "lastActivity": last_activity,
+        "errors": int(errors),
+    }
+    if not ok:
+        out["error"] = "sin bases legibles" if not entries else "ninguna base respondio"
+    sys.stdout.write(json.dumps(out, separators=(",", ":")) + "\n")
 
 
 def main():
@@ -186,6 +244,9 @@ def main():
 
 if __name__ == "__main__":
     try:
-        main()
+        if "--crew-activity" in sys.argv[1:]:
+            main_crew_activity(hermes_home())
+        else:
+            main()
     except Exception as exc:  # nunca tirar stacktrace a la salida del widget
         sys.stdout.write(json.dumps({"ok": False, "error": str(exc)[:200]}) + "\n")

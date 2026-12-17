@@ -97,7 +97,7 @@ segunda).
 | Límites Go | `GET /api/experimental/usage/limits` del server local, cada 60 s (fuente preferida) |
 | Actividad de Hermes (gateway, agentes) | `GET /api/status` del gateway local de Hermes (loopback, sin auth), cada 5 s; fallback `%LOCALAPPDATA%\hermes\gateway_state.json` |
 | Gasto de Hermes hoy (tokens) y perfiles activos (fallback) | `hermes-spend.py` read-only sobre `%LOCALAPPDATA%\hermes\state.db` y `profiles\*\state.db`, cada 60 s |
-| Nombres de la tripulación activa | Escaneo de `mtime` de `profiles\<slug>\state.db-wal` (y `state.db`) dentro de `overlay.ps1` cada ~2 s, sin spawn (lista de perfiles cacheada y releída cada ~60 s); el `active` del helper queda de fallback |
+| Nombres de la tripulación activa | Escaneo de `mtime` de `profiles\<slug>\state.db-wal` (y `state.db`) de los 7 perfiles de la tripulación dentro de `overlay.ps1` cada ~1 s, sin spawn; ante cambio de `mtime` se valida read-only contra `sessions` (`hermes-spend.py --crew-activity`); el `active` del helper queda de fallback |
 
 `Sesión` y `Hoy` salen del **server local** de OpenCode. El uso que va por
 API (por ejemplo Hermes con `OPENCODE_GO_API_KEY` directo contra `opencode.ai`)
@@ -201,25 +201,35 @@ tiene agentes activos; si no, `en guardia`.
 
 ### Nombres de los agentes activos
 
-El número es el del gateway; los **nombres** salen de un escaneo barato de
-metadatos que hace el propio `overlay.ps1` cada ~2 s, **sin spawnear Python**:
-recorre los `profiles\<slug>\state.db` y su `state.db-wal` (la lista de perfiles
-se cachea y se relee cada ~60 s) y considera activo a todo perfil cuyo
-`max(mtime(state.db-wal), mtime(state.db))` cae dentro de una ventana de
-**150 s**, ordenados del más reciente al más viejo. El WAL se toca al arrancar
-cualquier turno del perfil (también los disparados por mensajería interna entre
-agentes), así que un chip nuevo aparece en **≤ 5 s** (medido: 1,8 s por WAL y
-2,0 s por `state.db` cuando no hay `-wal`) y desaparece a los ~150 s sin
-actividad (medido: 151,1 s). La ventana es la misma de antes y se informa en
-`hermesActiveWindow` de `overlay.state.json`.
+Solo se muestran los **7 perfiles de la tripulación** (`luffy-orquestador`,
+`zoro-dev`, `nami-producto`, `usopp-ux`, `franky-arquitecto`, `chopper-qa`,
+`robin-control`); `arqui`, `godot`, `video` y `default` nunca aparecen.
+
+Los **nombres** salen de un escaneo barato de metadatos que hace el propio
+`overlay.ps1` cada ~1 s, **sin spawnear Python**: recorre los
+`profiles\<slug>\state.db` y su `state.db-wal` de la tripulación (la lista se
+cachea y se relee cada ~60 s). El `mtime` solo **dispara** la validación: cuando
+`max(mtime(state.db-wal), mtime(state.db))` de un candidato cambia (o falta
+validar), se consulta en **solo lectura** la tabla `sessions`
+(`MAX(coalesce(last_activity_at, started_at))` vía
+`hermes-spend.py --crew-activity --only=<candidatos>`) y el perfil se publica
+únicamente si su `last_activity_at` cae dentro de la ventana de **150 s**,
+ordenados del más reciente al más viejo. Así, las escrituras de mantenimiento
+de Hermes (housekeeping horario, checkpoints del gateway) que tocan
+`state.db`/`state.db-wal` sin un turno **no** marcan activo a nadie. La consulta
+solo se lanza ante cambio de `mtime` (reintento acotado si falla; sin candidatos
+nuevos no se spawnea nada) y la caché de validación expira sola a los 150 s.
+Un turno real actualiza `last_activity_at` y el `mtime`, por lo que el chip
+aparece en **≤ 5 s**. La ventana se informa en `hermesActiveWindow` de
+`overlay.state.json`.
 
 `hermes-spend.py` sigue corriendo cada ~60 s para tokens/costo y su lista
-`active` (la query `MAX(coalesce(last_activity_at, started_at))` de la tabla
+`active` (la misma query `MAX(coalesce(last_activity_at, started_at))` de
 `sessions`, con `--active-window=<seg>`: mínimo 15, máximo 3600) queda como
-**fallback / cross-check**: si el escaneo vivo no puede leer ningún perfil (sin
-carpeta `profiles`, bases inaccesibles), los nombres vuelven a ser los del
-helper. Cuentan también las sesiones `hidden = 1` (el chat del bot orquestador
-está oculto en la lista pero trabaja).
+**fallback**: si el escaneo vivo no puede leer ningún perfil (sin carpeta
+`profiles`, bases inaccesibles), los nombres vuelven a ser los del helper
+(filtrados a la tripulación). Cuentan también las sesiones `hidden = 1` (el chat
+del bot orquestador está oculto en la lista pero trabaja).
 
 Cada perfil activo se muestra como un **chip** en `TRIPULACIÓN`: la miniatura
 circular de su avatar (`avatars\<slug>.png`) y el alias corto (el slug sin el
@@ -229,9 +239,13 @@ muestran hasta 7 chips; si hay más, el 8.º ítem es `+N` (con los alias oculto
 su tooltip) y la fila hace wrap en una segunda línea. El tooltip de cada chip
 lleva el slug completo (`Hermes: luffy-orquestador activo en los últimos 150 s`) y
 el tooltip de la fila/pill lleva la **lista completa de slugs** y el umbral usado.
-Si el número del gateway y la lista no coinciden (p. ej. un cron sin sesión en los
-`state.db`), se muestran los nombres disponibles, sin inventar; si no hay nombres
-disponibles queda el chip tenue `Hermes N activo(s)`.
+El texto `Hermes N: …` usa como número la **cantidad de nombres validados**
+cuando hay nombres (nunca menos nombres que el número, y nunca `Hermes 0:` si
+hay nombres); `hermesAgents` en `overlay.state.json` sigue siendo
+`active_agents` del gateway. Si no hay nombres disponibles pero el gateway
+informa agentes, queda el chip tenue `Hermes N activo(s)`. Para un perfil que
+arranca un turno, el chip aparece en ≤ 5 s; sin actividad, desaparece a los
+~150 s.
 
 ### Gasto de Hermes hoy
 
@@ -289,8 +303,10 @@ disponibles queda el chip tenue `Hermes N activo(s)`.
 - `hermes-spend.py` solo lee agregados numéricos y fechas de la tabla
   `sessions` (tokens, costo, actividad); **no** lee contenido de mensajes ni
   prompts, no ejecuta escrituras y no usa la red. El escaneo vivo de nombres
-  solo consulta el `mtime` (metadato) de `state.db` y `state.db-wal`: no abre
-  las bases, no lee su contenido y no escribe nada.
+  consulta el `mtime` (metadato) de `state.db` y `state.db-wal` y, solo cuando
+  ese `mtime` cambia, pide read-only a `hermes-spend.py` la fecha
+  `last_activity_at` de `sessions` de ese perfil; no lee contenido de mensajes
+  ni escribe nada.
 
 ## Inicio automático con Windows
 
@@ -348,10 +364,10 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File autostart.ps1 -Remove
   hay `avatars\<slug>.png` para ese slug; se usa `generico.png` como fallback.
   Si querés su foto real, agregá la miniatura al archivo de `avatars\`.
 - **Los nombres no coinciden con el número**: el número es `active_agents` del
-  gateway; los nombres son perfiles con actividad en los últimos 150 s según
-  el mtime de `state.db-wal`/`state.db` (se escanean cada ~2 s, sin spawn; si no
-  se pueden leer caen al helper `hermes-spend.py`). Si no coinciden, se muestra
-  el número del gateway con los nombres disponibles.
+  gateway; los nombres son perfiles de la tripulación con `last_activity_at`
+  reciente (≤150 s) validada read-only contra `sessions` cuando cambia el mtime
+  de `state.db-wal`/`state.db`. Si hay nombres, el texto usa la cantidad de
+  nombres como número; `hermesAgents` en el state sigue siendo el del gateway.
 - **Borrás la carpeta del widget**: no afecta a OpenCode; solo se pierde el widget.
 
 ## Licencia

@@ -505,11 +505,20 @@ $script:HermesActiveNames    = @()
 $script:HermesActiveWindow   = 150
 $script:HermesHelperActive   = @()   # ultimo 'active' informado por hermes-spend.py (cross-check / fallback)
 $script:HermesLiveOk         = $false # escaneo de mtime (WAL) legible: manda sobre el helper
-$script:HermesLiveIntervalS  = 2      # cada cuantos segundos se escanean los mtime (latencia <= 5 s)
+$script:HermesLiveIntervalS  = 1      # cada cuantos segundos se escanean los mtime (latencia <= 5 s)
 $script:HermesLastLive       = [DateTime]::MinValue
-$script:HermesProfiles       = @()   # cache de profiles\<slug>\state.db
+$script:HermesProfiles       = @()   # cache de profiles\<slug>\state.db (solo tripulacion)
 $script:HermesProfilesAt     = [DateTime]::MinValue
 $script:HermesProfilesReloadS = 60
+# Tripulacion (unica que puede aparecer en hermesActiveNames): arqui, godot, video y default nunca.
+$script:CrewSlugs = @('luffy-orquestador', 'zoro-dev', 'nami-producto', 'usopp-ux', 'franky-arquitecto', 'chopper-qa', 'robin-control')
+# Validacion contra sessions: el mtime solo dispara la consulta; el nombre solo se publica
+# si MAX(coalesce(last_activity_at, started_at)) cae dentro de la ventana activa (150 s).
+$script:HermesCrewLast       = @{}   # slug -> @{ sig; last; ok; fails; at }
+$script:HermesCrewSigs       = @{}   # slug -> sig de mtime que se esta validando
+$script:HermesCrewProc       = $null
+$script:HermesCrewProcTargets = @{}  # slug -> sig de mtime consultado
+$script:HermesCrewStarted    = [DateTime]::MinValue
 $script:HermesSpendOk    = $false
 $script:HermesSpendNote  = ''
 $script:HermesText       = ''
@@ -1086,6 +1095,7 @@ function Get-HermesShortName([string]$slug) {
 
 function Get-HermesNamesText([int]$agents) {
   # "Hermes 3: luffy, zoro, robin" (alias cortos; recorta con … si no entra)
+  # $agents = cantidad de nombres validados (nunca menos nombres que el numero)
   $aliases = @()
   foreach ($n in @($script:HermesActiveNames)) {
     $a = Get-HermesShortName ([string]$n)
@@ -1261,14 +1271,22 @@ function New-CrewMore([int]$n) {
 function Update-HermesText {
   # texto plano del bloque Hermes (mismo formato que la vieja línea; va a overlay.state.json y "Copiar resumen")
   $ag = [int]$script:HermesAgents
+  $names = @($script:HermesActiveNames | Where-Object { $_ })
+  $nameCount = $names.Count
   $spend = $null
   if ($script:HermesSpendOk) { $spend = "$(Fmt-Tokens $script:HermesTodayTokens) tok" }
-  if ($script:HermesOnline -and $ag -gt 0) {
-    $namesText = Get-HermesNamesText $ag
+  if ($script:HermesSource -ne 'none' -and ($nameCount -gt 0 -or $ag -gt 0)) {
+    # con nombres validados el numero del texto es la cantidad de nombres (nunca "Hermes 0:")
+    $show = $ag
+    $namesText = ''
+    if ($nameCount -gt 0) {
+      $show = $nameCount
+      $namesText = Get-HermesNamesText $nameCount
+    }
     if (-not $namesText) {
       $word = 'activos'
-      if ($ag -eq 1) { $word = 'activo' }
-      $namesText = "Hermes ${ag} $word"
+      if ($show -eq 1) { $word = 'activo' }
+      $namesText = "Hermes $show $word"
     }
     if ($spend) { return "$namesText · hoy $spend" }
     return "$namesText · hoy sin datos"
@@ -1459,7 +1477,7 @@ function Stop-HermesSpendProc([bool]$kill) {
 }
 
 function Update-HermesProfiles {
-  # cache de perfiles (profiles\<slug>\state.db); se relee cada ~60 s
+  # cache de perfiles de la tripulacion (profiles\<slug>\state.db); se relee cada ~60 s
   if (((Get-Date) - $script:HermesProfilesAt).TotalSeconds -lt $script:HermesProfilesReloadS) { return }
   $script:HermesProfilesAt = Get-Date
   $list = @()
@@ -1467,9 +1485,10 @@ function Update-HermesProfiles {
     $pdir = Join-Path $script:HermesHome 'profiles'
     if (Test-Path -LiteralPath $pdir) {
       foreach ($d in @(Get-ChildItem -LiteralPath $pdir -Directory -ErrorAction SilentlyContinue)) {
+        if ($script:CrewSlugs -notcontains [string]$d.Name) { continue }
         $db = Join-Path $d.FullName 'state.db'
         if (Test-Path -LiteralPath $db) {
-          $list += [pscustomobject]@{ slug = $d.Name; db = $db; wal = ($db + '-wal') }
+          $list += [pscustomobject]@{ slug = [string]$d.Name; db = $db; wal = ($db + '-wal') }
         }
       }
     }
@@ -1477,12 +1496,103 @@ function Update-HermesProfiles {
   $script:HermesProfiles = $list
 }
 
+function Start-CrewValidation([string[]]$slugs) {
+  # Consulta read-only a sessions SOLO para los candidatos cuyo mtime cambio (o sin validar).
+  if ($null -ne $script:HermesCrewProc) { return $true }
+  $py = Find-HermesPython
+  if (-not $py -or -not (Test-Path -LiteralPath $script:HermesSpendPath)) { return $false }
+  $only = (@($slugs) | ForEach-Object { [string]$_ }) -join ','
+  try {
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName = $py
+    $psi.Arguments = '"' + $script:HermesSpendPath + '" --crew-activity --only=' + $only
+    $psi.UseShellExecute = $false
+    $psi.CreateNoWindow = $true
+    $psi.RedirectStandardOutput = $true
+    $psi.RedirectStandardError = $true
+    $psi.WorkingDirectory = $PSScriptRoot
+    $script:HermesCrewProc = [System.Diagnostics.Process]::Start($psi)
+    $script:HermesCrewStarted = Get-Date
+    $map = @{}
+    foreach ($s in @($slugs)) { $map[[string]$s] = [string]$script:HermesCrewSigs[[string]$s] }
+    $script:HermesCrewProcTargets = $map
+    return $true
+  } catch {
+    $script:HermesCrewProc = $null
+    $script:HermesCrewProcTargets = @{}
+    return $false
+  }
+}
+
+function Set-CrewCheckFailed([string]$slug, [string]$sig) {
+  $now = Get-Date
+  $prev = $script:HermesCrewLast[$slug]
+  $fails = 1
+  if ($prev -and [string]$prev.sig -eq $sig) { $fails = [Math]::Min(2, [int]$prev.fails + 1) }
+  $script:HermesCrewLast[$slug] = @{ sig = $sig; last = $null; ok = $false; fails = $fails; at = $now }
+}
+
+function Check-CrewValidation {
+  # Recolecta el resultado de la consulta a sessions lanzada ante cambio de mtime.
+  $p = $script:HermesCrewProc
+  if ($null -eq $p) { return }
+  $now = Get-Date
+  if (-not $p.HasExited) {
+    if (($now - $script:HermesCrewStarted).TotalSeconds -gt 6) {
+      try { $p.Kill() } catch { }
+      try { $p.Dispose() } catch { }
+      $script:HermesCrewProc = $null
+      foreach ($k in @($script:HermesCrewProcTargets.Keys)) { Set-CrewCheckFailed ([string]$k) ([string]$script:HermesCrewProcTargets[$k]) }
+      $script:HermesCrewProcTargets = @{}
+    }
+    return
+  }
+  $txt = ''
+  try { $txt = $p.StandardOutput.ReadToEnd() } catch { $txt = '' }
+  try { [void]$p.StandardError.ReadToEnd() } catch { }
+  try { $p.Dispose() } catch { }
+  $script:HermesCrewProc = $null
+  $obj = $null
+  try { if ($txt) { $obj = ($txt.Trim() | ConvertFrom-Json) } } catch { $obj = $null }
+  $targets = $script:HermesCrewProcTargets
+  $script:HermesCrewProcTargets = @{}
+  if (-not ($obj -and $obj.ok)) {
+    foreach ($k in @($targets.Keys)) { Set-CrewCheckFailed ([string]$k) ([string]$targets[$k]) }
+    return
+  }
+  $now = Get-Date
+  $nowEpoch = ([DateTimeOffset]::UtcNow).ToUnixTimeMilliseconds() / 1000.0
+  $win = [int]$script:HermesActiveWindow
+  if ($win -le 0) { $win = 150 }
+  $map = @{}
+  if ($obj.PSObject.Properties.Name -contains 'lastActivity' -and $null -ne $obj.lastActivity) {
+    foreach ($pr in $obj.lastActivity.PSObject.Properties) { $map[[string]$pr.Name] = $pr.Value }
+  }
+  foreach ($k in @($targets.Keys)) {
+    $slug = [string]$k
+    $sig = [string]$targets[$k]
+    $last = $null
+    if ($map.ContainsKey($slug) -and $null -ne $map[$slug]) {
+      try { $last = [double]$map[$slug] } catch { $last = $null }
+    }
+    $ok = ($null -ne $last -and ($nowEpoch - $last) -le $win)
+    if ($ok) {
+      $script:HermesCrewLast[$slug] = @{ sig = $sig; last = $last; ok = $true; fails = 0; at = $now }
+    } else {
+      Set-CrewCheckFailed $slug $sig
+    }
+  }
+}
+
 function Update-HermesLiveNames {
-  # Nombres casi en tiempo real SIN spawnear Python: recorre los state.db ya cacheados
-  # y se queda con los perfiles cuyo max(mtime(state.db-wal), mtime(state.db)) cae dentro
-  # de la ventana activa (150 s), ordenados del mas reciente al mas viejo. El WAL se toca
-  # al arrancar cualquier turno del perfil (incluidos los disparados por mensajeria interna).
-  # Si no se puede leer ningun perfil, cae al 'active' del helper hermes-spend.py.
+  # Nombres de TRIPULACION casi en tiempo real (<=5 s): cada ~2 s se escanea SIN spawnear
+  # el mtime de state.db-wal/state.db de los 7 perfiles de la tripulacion. El mtime solo
+  # dispara la validacion: cuando cambia (o falta validar), se consulta read-only sessions
+  # (MAX(coalesce(last_activity_at, started_at)) via hermes-spend.py --crew-activity, solo
+  # para esos candidatos, con reintento acotado). Un perfil SOLO se publica si su
+  # last_activity_at cae dentro de la ventana activa (150 s): las escrituras de
+  # mantenimiento (housekeeping/checkpoints) tocan el archivo pero no last_activity_at.
+  # Si no se puede leer ningun perfil, cae al 'active' del helper filtrado por tripulacion.
   # Devuelve $true si cambio la lista (para repintar los chips).
   $script:HermesLastLive = Get-Date
   $win = 150
@@ -1490,7 +1600,8 @@ function Update-HermesLiveNames {
   try {
     Update-HermesProfiles
     $nowUtc = [DateTime]::UtcNow
-    $live = @()
+    $nowEpoch = ([DateTimeOffset]::UtcNow).ToUnixTimeMilliseconds() / 1000.0
+    $cands = @{}
     $readable = 0
     foreach ($p in @($script:HermesProfiles)) {
       try {
@@ -1503,19 +1614,56 @@ function Update-HermesLiveNames {
         $readable++
         $age = ($nowUtc - $latest).TotalSeconds
         if ($age -lt 0) { $age = 0 }
-        if ($age -le $win) { $live += [pscustomobject]@{ slug = [string]$p.slug; age = $age } }
+        if ($age -le $win) { $cands[[string]$p.slug] = @{ sig = [string]$latest.Ticks; age = $age } }
       } catch { }
     }
     if ($readable -gt 0) {
       $script:HermesLiveOk = $true
-      $names = @($live | Sort-Object age | ForEach-Object { $_.slug })
+      Check-CrewValidation
+      # los perfiles que salieron de la ventana de mtime dejan de aportar nombres
+      $stale = @()
+      foreach ($k in @($script:HermesCrewLast.Keys)) {
+        if (-not $cands.ContainsKey([string]$k)) { $stale += [string]$k }
+      }
+      foreach ($k in $stale) { $script:HermesCrewLast.Remove($k) }
+      # candidatos que necesitan consulta: mtime nuevo sin validar, fallo con reintento
+      # pendiente, o perfil activo cuya ultima actividad validada esta por expirar (~120 s)
+      $need = @()
+      foreach ($slug in @($cands.Keys)) {
+        $c = $cands[$slug]
+        $e = $script:HermesCrewLast[$slug]
+        if ($null -eq $e) { $need += [string]$slug; continue }
+        if (-not $e.ok) {
+          if ([string]$e.sig -ne [string]$c.sig) { $need += [string]$slug }
+          elseif ([int]$e.fails -lt 2 -and ((Get-Date) - $e.at).TotalSeconds -ge 3) { $need += [string]$slug }
+          continue
+        }
+        $ageLast = $nowEpoch - [double]$e.last
+        if ($ageLast -ge ($win - 30)) { $need += [string]$slug }
+        elseif ([string]$e.sig -ne [string]$c.sig) { $e.sig = [string]$c.sig }
+      }
+      if ($need.Count -gt 0 -and $null -eq $script:HermesCrewProc) {
+        $script:HermesCrewSigs = @{}
+        foreach ($s in $need) { $script:HermesCrewSigs[[string]$s] = [string]$cands[[string]$s].sig }
+        if (-not (Start-CrewValidation $need)) {
+          foreach ($s in $need) { Set-CrewCheckFailed ([string]$s) ([string]$cands[[string]$s].sig) }
+        }
+      }
+      $act = @()
+      foreach ($slug in @($script:CrewSlugs)) {
+        $e = $script:HermesCrewLast[$slug]
+        if ($null -eq $e -or -not $e.ok -or $null -eq $e.last) { continue }
+        $age = $nowEpoch - [double]$e.last
+        if ($age -le $win) { $act += [pscustomobject]@{ slug = [string]$slug; last = [double]$e.last } }
+      }
+      $names = @($act | Sort-Object last -Descending | ForEach-Object { $_.slug })
     } else {
       $script:HermesLiveOk = $false
-      $names = @($script:HermesHelperActive)
+      $names = @($script:HermesHelperActive | Where-Object { $script:CrewSlugs -contains [string]$_ })
     }
   } catch {
     $script:HermesLiveOk = $false
-    $names = @($script:HermesHelperActive)
+    $names = @($script:HermesHelperActive | Where-Object { $script:CrewSlugs -contains [string]$_ })
   }
   $oldKey = (@($script:HermesActiveNames) | Where-Object { $_ }) -join '|'
   $newKey = (@($names) | Where-Object { $_ }) -join '|'
@@ -1552,7 +1700,7 @@ function Check-HermesSpend {
     $script:HermesTodayCache = [double]$obj.cacheRead
     $names = @()
     if ($obj.PSObject.Properties.Name -contains 'active') {
-      foreach ($n in @($obj.active)) { if ($n) { $names += [string]$n } }
+      foreach ($n in @($obj.active)) { if ($n -and ($script:CrewSlugs -contains [string]$n)) { $names += [string]$n } }
     }
     $script:HermesHelperActive = @($names)
     $win = 150

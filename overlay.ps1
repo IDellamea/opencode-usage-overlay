@@ -91,6 +91,21 @@ $script:Settings = [ordered]@{
   barTop    = $null
   barAnchor = $true
 }
+# D-1: número finito desde settings (InvariantCulture); cualquier otro tipo/valor -> $null
+function Get-SettingNumber($v) {
+  if ($null -eq $v) { return $null }
+  if ($v -is [bool]) { return $null }
+  $d = 0.0
+  if ($v -is [string]) {
+    if (-not [double]::TryParse($v, [System.Globalization.NumberStyles]::Float, [System.Globalization.CultureInfo]::InvariantCulture, [ref]$d)) { return $null }
+  } elseif ($v -is [int] -or $v -is [long] -or $v -is [double] -or $v -is [single] -or $v -is [decimal]) {
+    try { $d = [double]$v } catch { return $null }
+  } else {
+    return $null
+  }
+  if ([double]::IsNaN($d) -or [double]::IsInfinity($d)) { return $null }
+  return $d
+}
 if (Test-Path $script:SettingsPath) {
   try {
     $saved = Get-Content $script:SettingsPath -Raw | ConvertFrom-Json
@@ -99,11 +114,20 @@ if (Test-Path $script:SettingsPath) {
     }
   } catch { }
 }
+# normalización de tipos (D-1): un valor con tipo inválido cae a su default y nunca rompe el arranque
+foreach ($k in @('left','top','cardLeft','cardTop','barLeft','barTop')) {
+  $script:Settings[$k] = Get-SettingNumber $script:Settings[$k]
+}
+if (-not ($script:Settings.topmost -is [bool]))   { $script:Settings.topmost = $true }
+if (-not ($script:Settings.collapsed -is [bool])) { $script:Settings.collapsed = $false }
+if (-not ($script:Settings.barAnchor -is [bool])) { $script:Settings.barAnchor = $true }
+$op = Get-SettingNumber $script:Settings.opacity
+if ($null -eq $op -or $op -lt 0 -or $op -gt 1) { $op = 0.97 }
+$script:Settings.opacity = $op
 # migración: instalaciones viejas solo tienen left/top (= posición de la Tarjeta, spec v3h §10.3)
 if ($null -eq $script:Settings.cardLeft -and $null -ne $script:Settings.left) { $script:Settings.cardLeft = $script:Settings.left }
 if ($null -eq $script:Settings.cardTop  -and $null -ne $script:Settings.top)  { $script:Settings.cardTop  = $script:Settings.top }
 if ([string]$script:Settings.view -ne 'bar') { $script:Settings.view = 'card' }
-$script:Settings.barAnchor = [bool]$script:Settings.barAnchor
 
 function Save-Settings {
   try {
@@ -2352,7 +2376,13 @@ function Get-AnchoredBarPos {
   # v3h §10.4: centrada, a 8 DIP del borde de la barra de tareas (sin APIs de Shell)
   $wa = Get-WorkAreaDips
   $top = if ($wa.Top -gt 0) { $wa.Top + 8 } else { $wa.Bottom - 72 - 8 }
-  $left = $wa.Left + ($wa.Width - 820) / 2
+  if ($wa.Width -lt 820) {
+    $left = $wa.Left
+  } else {
+    $left = $wa.Left + ($wa.Width - 820) / 2
+    if ($left + 820 -gt $wa.Right) { $left = $wa.Right - 820 }
+    if ($left -lt $wa.Left) { $left = $wa.Left }
+  }
   return @([Math]::Round($left), [Math]::Round($top))
 }
 function Get-ClampedPos([double]$left, [double]$top, [double]$w, [double]$h) {
@@ -2400,18 +2430,22 @@ function Set-ViewSize([string]$view) {
 function Set-PositionForView([string]$view) {
   $wa = Get-WorkAreaDips
   if ($view -eq 'bar') {
-    if ([bool]$script:Settings.barAnchor -or $null -eq $script:Settings.barLeft -or $null -eq $script:Settings.barTop) {
+    $bl = Get-SettingNumber $script:Settings.barLeft
+    $bt = Get-SettingNumber $script:Settings.barTop
+    if ([bool]$script:Settings.barAnchor -or $null -eq $bl -or $null -eq $bt) {
       $p = Get-AnchoredBarPos
       Set-WindowPos $p[0] $p[1]
     } else {
-      $p = Get-ClampedPos ([double]$script:Settings.barLeft) ([double]$script:Settings.barTop) 820 72
+      $p = Get-ClampedPos $bl $bt 820 72
       Set-WindowPos $p[0] $p[1]
     }
   } else {
     $h = 519.0
     try { if ($win.ActualHeight -gt 100) { $h = [double]$win.ActualHeight } } catch { }
-    if ($null -ne $script:Settings.cardLeft -and $null -ne $script:Settings.cardTop) {
-      $p = Get-ClampedPos ([double]$script:Settings.cardLeft) ([double]$script:Settings.cardTop) 460 $h
+    $cl = Get-SettingNumber $script:Settings.cardLeft
+    $ct = Get-SettingNumber $script:Settings.cardTop
+    if ($null -ne $cl -and $null -ne $ct) {
+      $p = Get-ClampedPos $cl $ct 460 $h
       Set-WindowPos $p[0] $p[1]
     } else {
       $p = Get-ClampedPos ($wa.Right - 460 - 24) ($wa.Bottom - $h - 16) 460 $h
@@ -2496,9 +2530,14 @@ function Set-BarAnchor([bool]$on) {
   Save-Settings
 }
 function Apply-InitialView {
-  Set-ViewSize $script:View
-  Set-PositionForView $script:View
-  Update-ViewChrome
+  try {
+    Set-ViewSize $script:View
+    Set-PositionForView $script:View
+    Update-ViewChrome
+  } catch {
+    # D-1: un layout inesperado no debe abortar el arranque; caer a Tarjeta
+    try { $script:View = 'card'; Set-ViewSize 'card'; Set-PositionForView 'card'; Update-ViewChrome } catch { }
+  }
 }
 
 # botón ⇄ (mismo control 24x24 en ambas vistas): no inicia DragMove (Handled en MouseLeftButtonDown);

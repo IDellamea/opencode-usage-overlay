@@ -1,11 +1,24 @@
 # OpenCode Usage Overlay
 
 Widget flotante, siempre encima, con el uso de OpenCode en tiempo real y el tema
-**BITÁCORA v3** (rediseño vertical, 460 px): card petróleo oscuro, barquito
-vectorial + `BITÁCORA`, panel `SESIÓN` | `HOY` con badge `Hermes hoy: N tok`,
-`PLAN GO` con leyenda `Trabajó durante X`, y `TRIPULACIÓN` como **tira fija de
-7 avatares** (Luffy, Zoro, Nami, Usopp, Franky, Chopper, Robin) con `● Activo`
-o `zZ Zzz`.
+**BITÁCORA v3**, con **dos vistas** intercambiables desde la interfaz: la
+**Tarjeta** vertical (460 px) y la **Barra** horizontal tipo dock (820 × 72 px).
+
+La **Tarjeta** usa card petróleo oscuro, barquito vectorial + `BITÁCORA`, panel
+`SESIÓN` | `HOY` con badge `Hermes hoy: N tok`, `PLAN GO` con leyenda `Trabajó
+durante X`, y `TRIPULACIÓN` como **tira fija de 7 avatares** (Luffy, Zoro, Nami,
+Usopp, Franky, Chopper, Robin) con `● Activo` o `zZ Zzz`.
+
+La **Barra** (spec v3h) es una sola fila glass 820 × 72 con borde dorado y 4
+bloques separados por divisores: `[barquito + BITÁCORA + pill ¡al abordaje!/en
+guardia] | [ballena + modelo] | [PLAN GO en 3 filas con % y mini-barras] |
+[TRIPULACIÓN: tira de 7 con punto/z² + contador + botón ⇄]`. El botón **⇄** de
+ambas vistas y el menú `Vista ▸ Tarjeta | Barra` alternan al instante y la vista
+se recuerda al relanzar.
+
+```
+[barquito BITÁCORA ⚓ ¡al abordaje!] │ [ballena deepseek-v4.1-flash-free] │ PLAN GO 5 h: 42% ▬  Sem: 68% ▬▬  Mes: 77% ▬▬▬ │ TRIPULACIÓN 5 pasos · caché 3.4 k ⚓  ◉ ◉ ◉ ◉ ◉ ◉ ◉ [⇄]
+```
 
 ![Vista del widget](preview.png)
 
@@ -87,10 +100,10 @@ powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File overlay.ps1 -Demo
 
 | Acción | Qué hace |
 |---|---|
-| Arrastrar | Mueve el widget (la posición se guarda; al arrancar se reacomoda si quedó fuera del área de trabajo, p. ej. barra de tareas o escalado 125/150 %) |
-| Doble clic | Colapsa / expande (nunca se pierde) |
-| Clic derecho | Menú: siempre visible, colapsar/expandir, **Vista ▸ Tarjeta \| Barra**, ocultar a la bandeja, copiar resumen, salir |
-| Botón ⇄ (franja superior derecha) | Control visible para cambiar de vista (`Cambiar a vista barra` en Tarjeta / `Cambiar a vista tarjeta` en Barra); no inicia el arrastre. La vista Barra (horizontal, spec v3h) se agrega en su tarjeta; mientras tanto el botón y el ítem `Vista` comparten la misma rutina y dejan `overlay.settings.json` → `view` (`"card"` por defecto) |
+| Arrastrar | Mueve el widget en ambas vistas; la posición se recuerda **por vista** (`cardLeft/cardTop`, `barLeft/barTop`) y al arrancar se reacomoda si quedó fuera del área de trabajo (p. ej. barra de tareas o escalado 125/150 %). Arrastrar la Barra la pasa a posición manual (`barAnchor=false`) |
+| Doble clic | Colapsa / expande la Tarjeta (nunca se pierde). En la Barra no hace nada |
+| Clic derecho | Menú: `Siempre visible`, `Vista ▸ Tarjeta \| Barra` (tilde en la activa), `Anclar sobre la barra de tareas` (sólo en Barra), `Colapsar / expandir` (deshabilitado en Barra), `Ocultar a la bandeja`, `Copiar resumen`, `Salir` |
+| Botón ⇄ (extremo derecho de la franja en Tarjeta y de la Barra) | Control visible para cambiar de vista al instante (`Cambiar a vista barra` en Tarjeta / `Cambiar a vista tarjeta` en Barra); persiste `view` en `overlay.settings.json`. No inicia el arrastre |
 | Icono en la bandeja | Doble clic muestra/oculta; menú con las mismas opciones |
 | Hover | Tooltip con el desglose de la sesión; en Sesión, Hoy y PLAN GO el tooltip explica de dónde sale cada dato. En cada columna de la tripulación: `Nombre · Rol — activo (trabajando hace X)` o `— en reposo · Última actividad: …`. En `7 agentes`: la tripulación fija (y otros perfiles activos, si los hay) |
 
@@ -185,14 +198,77 @@ posición guardada quedó fuera (barra de tareas, otro monitor).
   `sin datos de hoy` / `sin actividad local hoy`), y rosa de los vientos
   vectorial a la derecha.
 
-### Botón/menú de cambio de vista
+### Vista Barra (horizontal, 820 × 72 DIP, spec v3h)
 
-`overlay.settings.json` admite `"view": "card" | "bar"` (default `"card"`). El
-botón **⇄** de la franja y el menú `Vista ▸ Tarjeta | Barra` (tilde en la
-activa) llaman a la misma rutina (`Set-View`). La **vista Barra** (horizontal,
-820×72, spec v3h) se implementa en su tarjeta; hasta entonces `Set-View` sólo
-aplica `card` y el botón/ítem queda presente sin cambiar el layout ni el
-archivo de settings.
+Segunda vista del mismo widget, pensada para apoyarse arriba o abajo de la barra
+de tareas (`overlay.settings.json` → `"view": "bar"`). Ventana fija **820 × 72
+DIP** (`SizeToContent=Manual`), fondo `#0F171F`, borde dorado `#8A6E3C` (radio
+20) y una sola fila con divisores `#2B3947` en x = 219 / 374 / 481:
+
+- **Bloque 1 (218 DIP)**: barquito vectorial 28 × 28 (mismos `Path` que la
+  Tarjeta) + `BITÁCORA` 13 Bold oro + pill de estado 28 px con los mismos 4
+  estados y textos que la Tarjeta (`¡al abordaje!` con ancla en pulso, `en
+  guardia`, `límite`, `sin conexión`). Tooltip del bloque: `Sesión`, `Hoy` y
+  `Hermes hoy`.
+- **Bloque 2 (154 DIP)**: pill 142 × 28 con ballena dorada y el modelo **sin el
+  prefijo del proveedor** (p. ej. `deepseek-v4.1-flash-free`), ancho fijo 110
+  DIP con `…`; tooltip `Modelo: opencode/<modelo>` con el nombre completo. Sin
+  conexión: `OpenCode no responde`.
+- **Bloque 3 (106 DIP)**: `PLAN GO` en 3 filas `5 h:` / `Sem:` / `Mes:` con `%`
+  (un decimal si < 10; colores < 70 menta, 70–89,9 ámbar, ≥ 90 coral), pista de
+  41 × 4 DIP y relleno `clamp(round(41 × pct / 100), 2, 41)` (sin relleno si
+  `pct = 0` o sin dato `—`). El **tooltip** lleva la fuente, los `%`, los resets
+  (`reinicia 02:53` / `dom` / `30/12`), el error de Plan Go y `Trabajó durante X`
+  si hay lease vigente; nada de eso se muestra en la barra.
+- **Bloque 4 (337 DIP)**: `TRIPULACIÓN` + contador (`N pasos · caché X`, el pie
+  de la Tarjeta sin ` hoy`; tooltip con la cadena completa de la Tarjeta) + ancla
+  arriba a la derecha, **tira de 7 columnas** de 42 DIP en orden fijo
+  Luffy…Robin (avatar 34; activo = aro verde 2,5 + halo + punto verde 11 + nombre
+  claro; reposo = aro gris 2 + globito `z²` 15 + nombre atenuado; tooltip por
+  columna igual que en la Tarjeta), y el botón **⇄** 24 × 24 (× 786, y 24, con
+  hover `#3B4B5B` / icono `#EBD5A4`, tooltip `Cambiar a vista tarjeta`).
+- Mismos datos que la Tarjeta y `-Demo` (Sesión/Hoy en tooltip, PLAN GO, Hermes
+  hoy, activos ≤ 5 s, 7 fijos, estado global). Sin costo estimado, sin
+  `OpenCode` de título ni emoji (íconos vectoriales).
+
+### Botón/menú de cambio de vista y settings
+
+`overlay.settings.json` guarda `"view": "card" | "bar"` (default `"card"`). El
+botón **⇄** visible en ambas vistas y el menú contextual `Vista ▸ Tarjeta |
+Barra` (tilde en la activa) llaman a la misma rutina `Set-View`: cambia el
+contenido y el tamaño al instante (Tarjeta `460 × alto`, Barra `820 × 72`), aplica
+la posición de la vista destino y guarda `view` en el momento (no al cerrar);
+no recarga el timer ni los datos y `-Demo` sigue. El botón ⇄ no inicia el
+arrastre.
+
+```jsonc
+{
+  "left": 14, "top": 513,        // alias de la posición de la Tarjeta (compatibilidad)
+  "topmost": true, "collapsed": false, "opacity": 0.97,
+  "view": "card",                // "card" | "bar"
+  "cardLeft": 14, "cardTop": 513,
+  "barLeft": null, "barTop": null,
+  "barAnchor": true              // "Anclar sobre la barra de tareas"
+}
+```
+
+- **Posición por vista**: `cardLeft/cardTop` y `barLeft/barTop` se recuerdan por
+  separado; al cambiar de vista cada una vuelve a su posición (clampeada al área
+  de trabajo si quedó fuera). Migración: si `cardLeft/cardTop` no existen y hay
+  `left/top`, se usan esos; al guardar se escriben siempre `left/top` = Tarjeta.
+- **Anclar sobre la barra de tareas** (ítem del menú, checkable, habilitado sólo
+  en vista Barra): con `barAnchor=true` la Barra se centra horizontalmente y
+  queda a 8 DIP del borde del `WorkArea` (arriba si la barra de tareas está
+  arriba; si no, 8 DIP arriba del borde inferior), calculado con
+  `SystemParameters.WorkArea` (DIP del monitor primario, sin APIs de Shell).
+  Arrastrar la Barra o destildar el ítem pasa a posición manual
+  (`barAnchor=false`); destildar congela la posición actual. En la Barra,
+  `Colapsar / expandir` queda deshabilitado y el doble clic no hace nada;
+  `collapsed` se ignora en la Barra y se respeta al volver a la Tarjeta. Entra
+  en 1920 × 1080 al 100/125/150 % (a 150 % usa ~64 % del ancho lógico).
+- **Copiar resumen** incluye los `%` de PLAN GO (`Go 5h: …  Semana: …  Mes: …`),
+  también desde la Barra. Los tooltips de la Barra cubren los datos que no
+  entran (`Sesión`/`Hoy`, resets, `Trabajó durante`, detalle por avatar).
 
 ### Avatares (`avatars/`)
 
@@ -389,7 +465,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File autostart.ps1 -Remove
 | `start-overlay.vbs` | Lanzador sin consola (muestra/expande si ya corre) |
 | `watch-opencode.vbs` | Lanzador en modo vigilante (aparece con OpenCode) |
 | `autostart.ps1` | Alta/baja del inicio automático |
-| `overlay.settings.json` | Posición y preferencias: `left`, `top`, `topmost`, `collapsed`, `opacity`, `view` (`card` por defecto) (se crea solo, ignorado por Git) |
+| `overlay.settings.json` | Posición y preferencias por vista (se crea solo, ignorado por Git): `left`/`top` (alias de la Tarjeta), `topmost`, `collapsed`, `opacity`, `view` (`card` \| `bar`), `cardLeft`/`cardTop`, `barLeft`/`barTop`, `barAnchor` |
 | `overlay.state.json` | Estado para depuración (se crea solo, ignorado por Git): los 26 campos de siempre + `view`, `workLegend` (`Trabajó durante…` vigente) y `workSince` (epoch del lease activo más antiguo o `null`) |
 
 ## Problemas comunes

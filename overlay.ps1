@@ -503,6 +503,13 @@ $script:HermesTodaySessions  = 0
 $script:HermesTodayProfiles  = 0
 $script:HermesActiveNames    = @()
 $script:HermesActiveWindow   = 150
+$script:HermesHelperActive   = @()   # ultimo 'active' informado por hermes-spend.py (cross-check / fallback)
+$script:HermesLiveOk         = $false # escaneo de mtime (WAL) legible: manda sobre el helper
+$script:HermesLiveIntervalS  = 2      # cada cuantos segundos se escanean los mtime (latencia <= 5 s)
+$script:HermesLastLive       = [DateTime]::MinValue
+$script:HermesProfiles       = @()   # cache de profiles\<slug>\state.db
+$script:HermesProfilesAt     = [DateTime]::MinValue
+$script:HermesProfilesReloadS = 60
 $script:HermesSpendOk    = $false
 $script:HermesSpendNote  = ''
 $script:HermesText       = ''
@@ -1451,6 +1458,72 @@ function Stop-HermesSpendProc([bool]$kill) {
   try { $p.Dispose() } catch { }
 }
 
+function Update-HermesProfiles {
+  # cache de perfiles (profiles\<slug>\state.db); se relee cada ~60 s
+  if (((Get-Date) - $script:HermesProfilesAt).TotalSeconds -lt $script:HermesProfilesReloadS) { return }
+  $script:HermesProfilesAt = Get-Date
+  $list = @()
+  try {
+    $pdir = Join-Path $script:HermesHome 'profiles'
+    if (Test-Path -LiteralPath $pdir) {
+      foreach ($d in @(Get-ChildItem -LiteralPath $pdir -Directory -ErrorAction SilentlyContinue)) {
+        $db = Join-Path $d.FullName 'state.db'
+        if (Test-Path -LiteralPath $db) {
+          $list += [pscustomobject]@{ slug = $d.Name; db = $db; wal = ($db + '-wal') }
+        }
+      }
+    }
+  } catch { }
+  $script:HermesProfiles = $list
+}
+
+function Update-HermesLiveNames {
+  # Nombres casi en tiempo real SIN spawnear Python: recorre los state.db ya cacheados
+  # y se queda con los perfiles cuyo max(mtime(state.db-wal), mtime(state.db)) cae dentro
+  # de la ventana activa (150 s), ordenados del mas reciente al mas viejo. El WAL se toca
+  # al arrancar cualquier turno del perfil (incluidos los disparados por mensajeria interna).
+  # Si no se puede leer ningun perfil, cae al 'active' del helper hermes-spend.py.
+  # Devuelve $true si cambio la lista (para repintar los chips).
+  $script:HermesLastLive = Get-Date
+  $win = 150
+  $names = @()
+  try {
+    Update-HermesProfiles
+    $nowUtc = [DateTime]::UtcNow
+    $live = @()
+    $readable = 0
+    foreach ($p in @($script:HermesProfiles)) {
+      try {
+        $latest = [DateTime]::MinValue
+        $wi = [System.IO.FileInfo]::new([string]$p.wal)
+        if ($wi.Exists) { $latest = $wi.LastWriteTimeUtc }
+        $di = [System.IO.FileInfo]::new([string]$p.db)
+        if ($di.Exists -and $di.LastWriteTimeUtc -gt $latest) { $latest = $di.LastWriteTimeUtc }
+        if ($latest -eq [DateTime]::MinValue) { continue }
+        $readable++
+        $age = ($nowUtc - $latest).TotalSeconds
+        if ($age -lt 0) { $age = 0 }
+        if ($age -le $win) { $live += [pscustomobject]@{ slug = [string]$p.slug; age = $age } }
+      } catch { }
+    }
+    if ($readable -gt 0) {
+      $script:HermesLiveOk = $true
+      $names = @($live | Sort-Object age | ForEach-Object { $_.slug })
+    } else {
+      $script:HermesLiveOk = $false
+      $names = @($script:HermesHelperActive)
+    }
+  } catch {
+    $script:HermesLiveOk = $false
+    $names = @($script:HermesHelperActive)
+  }
+  $oldKey = (@($script:HermesActiveNames) | Where-Object { $_ }) -join '|'
+  $newKey = (@($names) | Where-Object { $_ }) -join '|'
+  $script:HermesActiveNames = @($names)
+  $script:HermesActiveWindow = $win
+  return ($oldKey -ne $newKey)
+}
+
 function Check-HermesSpend {
   $p = $script:HermesSpendProc
   if ($null -eq $p) { return }
@@ -1481,12 +1554,18 @@ function Check-HermesSpend {
     if ($obj.PSObject.Properties.Name -contains 'active') {
       foreach ($n in @($obj.active)) { if ($n) { $names += [string]$n } }
     }
-    $script:HermesActiveNames = @($names)
+    $script:HermesHelperActive = @($names)
     $win = 150
     if ($obj.PSObject.Properties.Name -contains 'activeWindowS') {
       try { $win = [int]$obj.activeWindowS } catch { $win = 150 }
     }
-    $script:HermesActiveWindow = $win
+    if ($script:HermesLiveOk) {
+      # los mtime del WAL son la fuente viva; el helper es solo cross-check / fallback
+      [void](Update-HermesLiveNames)
+    } else {
+      $script:HermesActiveNames = @($names)
+      $script:HermesActiveWindow = $win
+    }
   } else {
     $script:HermesSpendOk = $false
     $script:HermesTodayTokens = 0.0
@@ -1494,7 +1573,8 @@ function Check-HermesSpend {
     $script:HermesTodayProfiles = 0
     $script:HermesTodaySessions = 0
     $script:HermesTodayCache = 0.0
-    $script:HermesActiveNames = @()
+    $script:HermesHelperActive = @()
+    if (-not $script:HermesLiveOk) { $script:HermesActiveNames = @() }
     $script:HermesSpendNote = 'helper sin datos'
   }
   Update-HermesUi
@@ -1635,6 +1715,9 @@ $timer.Add_Tick({
       if ($null -eq $script:GoTask -and ((Get-Date) - $script:LastGo).TotalSeconds -ge 60) { Start-GoFetch }
       Check-GoTask
       if (((Get-Date) - $script:HermesLastPoll).TotalSeconds -ge 5) { Update-HermesActivity }
+      if (((Get-Date) - $script:HermesLastLive).TotalSeconds -ge $script:HermesLiveIntervalS) {
+        if (Update-HermesLiveNames) { Update-HermesUi }
+      }
       Check-HermesSpend
       if ($null -eq $script:HermesSpendProc -and ((Get-Date) - $script:HermesLastSpendTry).TotalSeconds -ge 60) { Start-HermesSpend }
     }
@@ -1711,6 +1794,7 @@ if ($Demo) {
   Update-Local
   Update-Today
   Start-GoFetch
+  [void](Update-HermesLiveNames)
   Update-HermesActivity
   Start-HermesSpend
 }

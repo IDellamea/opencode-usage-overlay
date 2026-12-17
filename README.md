@@ -2,22 +2,27 @@
 
 Widget flotante, siempre encima, con el uso de OpenCode en tiempo real y el tema
 **BITÁCORA v3**, con **dos vistas** intercambiables desde la interfaz: la
-**Tarjeta** vertical (460 px) y la **Barra** horizontal tipo dock (820 × 72 px).
+**Tarjeta** vertical (460 px) y la **Barra** horizontal (1200 × 176 DIP).
 
-La **Tarjeta** usa card petróleo oscuro, barquito vectorial + `BITÁCORA`, panel
+La **Tarjeta** usa card petróleo oscuro, barquito (sticker real `assets\barquito.png` 44×44) + `BITÁCORA`, panel
 `SESIÓN` | `HOY` con badge `Hermes hoy: N tok`, `PLAN GO` con leyenda `Trabajó
 durante X`, y `TRIPULACIÓN` como **tira fija de 7 avatares** (Luffy, Zoro, Nami,
 Usopp, Franky, Chopper, Robin) con `● Activo` o `zZ Zzz`.
 
-La **Barra** (spec v3h) es una sola fila glass 820 × 72 con borde dorado y 4
-bloques separados por divisores: `[barquito + BITÁCORA + pill ¡al abordaje!/en
-guardia] | [ballena + modelo] | [PLAN GO en 3 filas con % y mini-barras] |
-[TRIPULACIÓN: tira de 7 con punto/z² + contador + botón ⇄]`. El botón **⇄** de
+La **Barra** (spec v4h) es una **barra grande glass 1200 × 176 DIP** (radio 26,
+gradiente azul/petróleo, borde `#738799`) con 3 bloques separados por divisores:
+`[barquito 62 + BITÁCORA 19 + pill ¡al abordaje!/en guardia + modelo] |
+[TRIPULACIÓN · 7 AGENTES: tira de 7 avatares de 68 con aro verde/punto o globito
+z² + nombres] | [PLAN GO: estado local + 3 filas tipo pill (5 h teal / Sem verde /
+Mes ámbar) con % y riel 155×7] + botón ⇄ 32×32 al extremo derecho`. El botón **⇄** de
 ambas vistas y el menú `Vista ▸ Tarjeta | Barra` alternan al instante y la vista
 se recuerda al relanzar.
 
 ```
-[barquito BITÁCORA ⚓ ¡al abordaje!] │ [ballena deepseek-v4.1-flash-free] │ PLAN GO 5 h: 42% ▬  Sem: 68% ▬▬  Mes: 77% ▬▬▬ │ TRIPULACIÓN 5 pasos · caché 3.4 k ⚓  ◉ ◉ ◉ ◉ ◉ ◉ ◉ [⇄]
+[barquito BITÁCORA ⚓ ¡al abordaje!  deepseek-v4.1-flash-free] │ TRIPULACIÓN · 7 AGENTES  (◉ ◉ ◉ ◉ ◉ ◉ ◉ nombres) │ PLAN GO   sin actividad local hoy ⚓
+                                                                                                                    ┌ 5 h: 10% ▬▬▬▬  ┐
+                                                                                                                    ├ Sem: 27% ▬▬▬▬▬ ┤
+                                                                                                                    └ Mes: 72% ▬▬▬▬▬ ┘ ⇄
 ```
 
 ![Vista del widget](preview.png)
@@ -167,9 +172,10 @@ posición guardada quedó fuera (barra de tareas, otro monitor).
   `#EBD5A4`). El botón no arrastra (`Handled` en `MouseLeftButtonDown`) y la
   franja sigue siendo zona de arrastre. Es el control visible para cambiar de
   vista; comparte rutina con el menú `Vista ▸ Tarjeta | Barra`.
-- **Cabecera**: barquito vectorial 44×44 (carabela con vela, foque, banderín y
-  ola; `Path`/`Ellipse`, sin imágenes ni fuentes de íconos), `BITÁCORA` 23 Bold
-  oro y debajo `opencode/<modelo>` 13. A la derecha el **pill de estado**
+- **Cabecera**: barquito = **sticker real de Chaco** (`assets\barquito.png`, 44×44
+  `Image` `Uniform`/`HighQuality`, con borde die-cut blanco y transparencia real;
+  ya no es vectorial), `BITÁCORA` 23 Bold oro y debajo `opencode/<modelo>` 13.
+  A la derecha el **pill de estado**
   (32 px, radio 16): **`¡al abordaje!`** con ancla y pulso de opacidad + glow
   cuando trabaja OpenCode local o Hermes; **`en guardia`** (punto verde) en
   reposo; **`límite`** y **`sin conexión`** (punto coral) según `límite` del
@@ -198,45 +204,59 @@ posición guardada quedó fuera (barra de tareas, otro monitor).
   `sin datos de hoy` / `sin actividad local hoy`), y rosa de los vientos
   vectorial a la derecha.
 
-### Vista Barra (horizontal, 820 × 72 DIP, spec v3h)
+### Vista Barra (horizontal, 1200 × 176 DIP, spec v4h)
 
-Segunda vista del mismo widget, pensada para apoyarse arriba o abajo de la barra
-de tareas (`overlay.settings.json` → `"view": "bar"`). Ventana fija **820 × 72
-DIP** (`SizeToContent=Manual`), fondo `#0F171F`, borde dorado `#8A6E3C` (radio
-20) y una sola fila con divisores `#2B3947` en x = 219 / 374 / 481:
+Segunda vista del mismo widget (`overlay.settings.json` → `"view": "bar"`).
+Ventana fija **1200 × 176 DIP** (`SizeToContent=Manual`), glass azul/petróleo
+(`LinearGradientBrush` 90° `#1B2C3F` → `#151F2C` 55 % → `#0E1823`), radio **26**,
+borde acero `#738799` de 1 DIP, sombra `DropShadow 30/0/0.55`. Entra en
+1920 × 1080 a 100/125/150 %; los bloques miden **320 / 552 / 324** con divisores
+`#44586C` de 1×96:
 
-- **Bloque 1 (218 DIP)**: barquito vectorial 28 × 28 (mismos `Path` que la
-  Tarjeta) + `BITÁCORA` 13 Bold oro + pill de estado 28 px con los mismos 4
-  estados y textos que la Tarjeta (`¡al abordaje!` con ancla en pulso, `en
-  guardia`, `límite`, `sin conexión`). Tooltip del bloque: `Sesión`, `Hoy` y
-  `Hermes hoy`.
-- **Bloque 2 (154 DIP)**: pill 142 × 28 con ballena dorada y el modelo **sin el
-  prefijo del proveedor** (p. ej. `deepseek-v4.1-flash-free`), ancho fijo 110
-  DIP con `…`; tooltip `Modelo: opencode/<modelo>` con el nombre completo. Sin
-  conexión: `OpenCode no responde`.
-- **Bloque 3 (106 DIP)**: `PLAN GO` en 3 filas `5 h:` / `Sem:` / `Mes:` con `%`
-  (un decimal si < 10; colores < 70 menta, 70–89,9 ámbar, ≥ 90 coral), pista de
-  41 × 4 DIP y relleno `clamp(round(41 × pct / 100), 2, 41)` (sin relleno si
-  `pct = 0` o sin dato `—`). El **tooltip** lleva la fuente, los `%`, los resets
-  (`reinicia 02:53` / `dom` / `30/12`), el error de Plan Go y `Trabajó durante X`
-  si hay lease vigente; nada de eso se muestra en la barra.
-- **Bloque 4 (337 DIP)**: `TRIPULACIÓN` + contador (`N pasos · caché X`, el pie
-  de la Tarjeta sin ` hoy`; tooltip con la cadena completa de la Tarjeta) + ancla
-  arriba a la derecha, **tira de 7 columnas** de 42 DIP en orden fijo
-  Luffy…Robin (avatar 34; activo = aro verde 2,5 + halo + punto verde 11 + nombre
-  claro; reposo = aro gris 2 + globito `z²` 15 + nombre atenuado; tooltip por
-  columna igual que en la Tarjeta), y el botón **⇄** 24 × 24 (× 786, y 24, con
-  hover `#3B4B5B` / icono `#EBD5A4`, tooltip `Cambiar a vista tarjeta`).
-- Mismos datos que la Tarjeta y `-Demo` (Sesión/Hoy en tooltip, PLAN GO, Hermes
-  hoy, activos ≤ 5 s, 7 fijos, estado global). Sin costo estimado, sin
-  `OpenCode` de título ni emoji (íconos vectoriales).
+- **Bloque 1 (320)**: `BarEmblem` = `assets\barquito@2x.png` 62×62 (sombra
+  `8/1/0.45`) + `BITÁCORA` 19 Bold `#EBD5A4` + **pill de estado** 28 px radio 14
+  (`¡al abordaje!` con ancla 13 y glow `#E8B44A` 8/0.30, `en guardia` con punto
+  verde, `límite` `#C96A64` y `sin conexión` `#6B7A89` con punto coral; los
+  bordes de la Barra usan la paleta v4h) y debajo `BarModel` 11.5 `#AEBDCB`
+  (sin prefijo del proveedor, `MaxWidth=212`, `…`; tooltip `Modelo: opencode/<completo>`).
+  Tooltip del bloque: `Sesión`, `Hoy` y `Hermes hoy`.
+- **Bloque 2 (552)**: título centrado `TRIPULACIÓN · 7 AGENTES` 13 Bold `#E8B44A`;
+  **tira fija de 7 columnas de 76 DIP** en orden Luffy, Zoro, Nami, Usopp, Franky,
+  Chopper, Robin: imagen 64 (`avatars\<slug>.png` 128×128, `HighQuality`), aro 66
+  de 2.5 DIP; **activo** = aro `#3BD98B` + glow 12/0.65 + punto 12 `#3BD98B`
+  (borde `#121C27` 2.2) abajo-derecha, sin globito, nombre 12.5 SemiBold
+  `#F3F6FA`; **reposo** = aro `#76889A` + globito 25 `#17222F` (borde
+  `#76889A` 1.2) con `z²` 10.5 Bold `#C8D3E0` arriba-derecha, nombre `#B6C4D2`.
+  Lógica de activos = la de siempre (≤5 s, solo los 7, sin falsos activos);
+  0 activos = los 7 con `z²` y pill `en guardia`. Tooltip por celda
+  (`Nombre · Rol — activo/en reposo…`) y de la tira (`Get-CrewCountTip`).
+- **Bloque 3 (324)**: cabecera `PLAN GO` 13 Bold `#E8B44A` + a la derecha el
+  estado local (`sin actividad local hoy` / `N pasos · caché X` sin ` hoy ·` /
+  `sin datos de hoy` / error de Plan Go en `#F5B544`; `MaxWidth=168`, `…`,
+  tooltip con `TodayNote` completo) y ancla dorada 12. Debajo **3 filas pill de
+  256 × 30** (radio 15): `5 h:` **teal** (`#0C1E26`/`#42838A`/`#5CE6DA`/`#2DBCB1`),
+  `Sem:` **verde** (`#0B1E1A`/`#42836A`/`#5AE39A`/`#24C371`), `Mes:` **ámbar**
+  (`#211B0F`/`#9C7A35`/`#F6B93F`/`#ECA92A`), con `%` 12 Bold, riel `#374E63`
+  155×7 (radio 3.5) y relleno `max(2, round(155 × min(pct,100)/100, 1))` (0 si
+  pct ≤ 0). Override: **70–89,9** → fondo `#211B0F`, borde `#E8B44A` + glow
+  `#ECA92A` 10/0.35 y `%` `#F5B544` (p. ej. `Mes` 72–77 %); **≥ 90** → fondo
+  `#241212`, borde `#C2635C`, `%` `#FF7B7B`, relleno `#FF6B6B`; sin dato → fila
+  neutral `#0E1A25`/`#4E6379`, `—` y sin relleno. Tooltip de filas y título con
+  fuente, los 3 `%` + resets (`reinicia 02:53` / día / `30/12`), error de Plan
+  Go y `Trabajó durante X` si hay lease vigente (nada de eso se muestra en la barra).
+- **Botón ⇄** 32 × 32 radio 8 al extremo derecho (x 1155, y 72): icono `#E3BC6B`
+  20 DIP, hover fondo `#5E7690` + icono `#F2E0B6`, foco borde `#EBD5A4` 2 DIP,
+  tooltip `Cambiar a vista tarjeta`; no inicia el arrastre. Alterna vía `Set-View`.
+- Mismos datos que la Tarjeta y `-Demo` (Sesión/Hoy en tooltips, PLAN GO,
+  Hermes hoy, activos ≤ 5 s, 7 fijos, estado global). Sin costo estimado, sin
+  `OpenCode` como título, sin emoji (anclas y ⇄ son `Path`/`Ellipse`).
 
 ### Botón/menú de cambio de vista y settings
 
 `overlay.settings.json` guarda `"view": "card" | "bar"` (default `"card"`). El
 botón **⇄** visible en ambas vistas y el menú contextual `Vista ▸ Tarjeta |
 Barra` (tilde en la activa) llaman a la misma rutina `Set-View`: cambia el
-contenido y el tamaño al instante (Tarjeta `460 × alto`, Barra `820 × 72`), aplica
+contenido y el tamaño al instante (Tarjeta `460 × alto`, Barra `1200 × 176`), aplica
 la posición de la vista destino y guarda `view` en el momento (no al cerrar);
 no recarga el timer ni los datos y `-Demo` sigue. El botón ⇄ no inicia el
 arrastre.
@@ -275,12 +295,12 @@ arrastre.
 - Son las **fotos reales de los perfiles de Hermes** de este equipo
   (`%LOCALAPPDATA%\hermes\profiles\<slug>\assets\avatar.png`, 256×256; para
   `default`, `%LOCALAPPDATA%\hermes\assets\avatar.png`), recortadas en círculo y
-  reducidas a **PNG RGBA de 48×48** con un aro `#B98A2E` de 2 px horneado.
+  reducidas a **PNG RGBA de 128×128 sin aro horneado** (el aro de estado lo pinta
+  la app con `Ellipse` encima, igual que antes).
 - El repo guarda las miniaturas en `avatars\<slug>.png` (12 archivos: 11 perfiles
-  + `generico.png`, ~65 KB en total), **relativas a `overlay.ps1`**: el widget no
-  lee `%LOCALAPPDATA%` ni internet en tiempo de ejecución. Se dibujan a 34 px
-  (`HighQuality`) y el aro de estado se pinta **encima** (elipse superpuesta),
-  sin modificar los PNG.
+  + `generico.png`, ~291 KB en total), **relativas a `overlay.ps1`**: el widget no
+  lee `%LOCALAPPDATA%` ni internet en tiempo de ejecución. La Barra las dibuja a
+  64 px (`HighQuality`; 2× para 125/150 %) y la Tarjeta a 34 px.
 - `generico.png` es el fallback para un slug desconocido o si faltara el archivo
   de un perfil: la columna nunca queda vacía ni con la imagen rota.
 - Tooltip de cada columna: `Luffy · Capitán — activo (trabajando hace 1m 13s)` /
@@ -460,7 +480,8 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File autostart.ps1 -Remove
 | Archivo | Para qué |
 |---|---|
 | `overlay.ps1` | La app |
-| `avatars\` | Miniaturas circulares 48×48 (PNG RGBA) de los avatares reales de los perfiles Hermes + `generico.png` de fallback; las carga `overlay.ps1` desde su carpeta |
+| `assets\` | Emblema: sticker real de Chaco (Going Merry) con transparencia real y borde die-cut blanco, sin metadata: `barquito.png` 128×128 RGBA (Tarjeta 44×44) y `barquito@2x.png` 256×256 RGBA (Barra 62×62); los carga `overlay.ps1` como `BitmapImage` congelado desde `$PSScriptRoot` (~121 KB) |
+| `avatars\` | Miniaturas circulares 128×128 (PNG RGBA, sin aro horneado) de los avatares reales de los perfiles Hermes + `generico.png` de fallback; las carga `overlay.ps1` desde su carpeta (~291 KB) |
 | `hermes-spend.py` | Helper read-only (Python stdlib) del gasto de Hermes de hoy y perfiles activos; lo invoca `overlay.ps1` cada ~60 s y, en `--crew-activity`, valida nombres/leases/último estado de turno |
 | `start-overlay.vbs` | Lanzador sin consola (muestra/expande si ya corre) |
 | `watch-opencode.vbs` | Lanzador en modo vigilante (aparece con OpenCode) |

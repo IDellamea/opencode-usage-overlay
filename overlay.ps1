@@ -964,6 +964,31 @@ function Update-BarBrandTip {
   $BarEmblem.ToolTip = $tip
   $BarStatusDot.ToolTip = $tip
 }
+function Set-BarToolTipPlacement {
+  # Fix D-1: los ToolTips de la Barra se abren por ENCIMA del borde superior de la barra
+  # (ToolTipService.Placement=Top + VerticalOffset = -(top del elemento en la Barra + 6)):
+  # el popup deja de superponerse con la Barra, así la reafirmación Topmost cada 2 s
+  # (Set-BarTopmost) ya no lo tapa. ShowDuration 15 s: queda visible mientras el mouse siga
+  # encima del bloque (tiempo suficiente para leerlo, >=5 s). La Tarjeta no se toca.
+  $els = @($BarBrand, $BarEmblem, $BarStatusDot, $BarPlan, $BarViewSwitch, $BarCrewRow,
+           $script:BarPcts['rolling'], $script:BarPcts['weekly'], $script:BarPcts['monthly'],
+           $script:BarTracks['rolling'], $script:BarTracks['weekly'], $script:BarTracks['monthly'],
+           $script:BarFills['rolling'], $script:BarFills['weekly'], $script:BarFills['monthly'])
+  foreach ($c in @($script:BarCrewCells)) { $els += @($c.cell, $c.img, $c.dot) }
+  foreach ($el in $els) {
+    if ($null -eq $el) { continue }
+    $voff = -48.0
+    try {
+      $p = $el.TranslatePoint([Windows.Point]::new(0, 0), $BarRoot)
+      if ($p.Y -ge 0 -and $p.Y -le 60) { $voff = -([double]$p.Y + 6.0) }
+    } catch { }
+    try {
+      [Windows.Controls.ToolTipService]::SetPlacement($el, [Windows.Controls.Primitives.PlacementMode]::Top)
+      [Windows.Controls.ToolTipService]::SetVerticalOffset($el, $voff)
+      [Windows.Controls.ToolTipService]::SetShowDuration($el, 15000)
+    } catch { }
+  }
+}
 function Update-GoUi {
   $t = Get-GoStateTexts
   if ($script:GoState -eq 'ok') {
@@ -2483,6 +2508,7 @@ function Set-ViewSize([string]$view) {
       else { $Details.Visibility = [Windows.Visibility]::Visible }
     }
     try { $win.UpdateLayout() } catch { }
+    if ($view -eq 'bar') { Set-BarToolTipPlacement }
     Set-BarWindowStyles ($view -eq 'bar')
     if ($view -eq 'bar') { Set-BarTopmost }
   } catch { }
@@ -2730,6 +2756,15 @@ $win.Add_SourceInitialized({
     if ($script:View -eq 'bar') {
       Set-BarWindowStyles $true
       Set-BarTopmost
+    }
+  } catch { }
+})
+# fix D-1: con la ventana ya cargada/medida, recalcular el offset de los ToolTips de la Barra
+# (arriba del borde superior); en Set-ViewSize todavía no hay layout al arrancar oculto.
+$win.Add_Loaded({
+  try {
+    if ($script:View -eq 'bar') {
+      $win.Dispatcher.BeginInvoke([Action]{ try { Set-BarToolTipPlacement } catch { } }, [Windows.Threading.DispatcherPriority]::Loaded) | Out-Null
     }
   } catch { }
 })

@@ -1627,8 +1627,12 @@ function Update-HermesLiveNames {
       }
       foreach ($k in $stale) { $script:HermesCrewLast.Remove($k) }
       # candidatos que necesitan consulta: mtime nuevo sin validar, fallo con reintento
-      # pendiente, o perfil activo cuya ultima actividad validada esta por expirar (~120 s)
+      # pendiente, o perfil activo cuya ultima actividad validada esta por expirar (~120 s).
+      # La revalidacion por cercania de expiracion NO corre por tick: se hace como maximo
+      # una vez cada 30 s (throttle con $e.at) y solo mientras el perfil siga dentro de la
+      # ventana; si el mtime cambia (turno real), se valida de inmediato.
       $need = @()
+      $nowDate = Get-Date
       foreach ($slug in @($cands.Keys)) {
         $c = $cands[$slug]
         $e = $script:HermesCrewLast[$slug]
@@ -1638,9 +1642,11 @@ function Update-HermesLiveNames {
           elseif ([int]$e.fails -lt 2 -and ((Get-Date) - $e.at).TotalSeconds -ge 3) { $need += [string]$slug }
           continue
         }
+        if ([string]$e.sig -ne [string]$c.sig) { $need += [string]$slug; continue }
         $ageLast = $nowEpoch - [double]$e.last
-        if ($ageLast -ge ($win - 30)) { $need += [string]$slug }
-        elseif ([string]$e.sig -ne [string]$c.sig) { $e.sig = [string]$c.sig }
+        if ($ageLast -ge ($win - 30) -and $ageLast -le $win) {
+          if (($nowDate - $e.at).TotalSeconds -ge 30) { $need += [string]$slug }
+        }
       }
       if ($need.Count -gt 0 -and $null -eq $script:HermesCrewProc) {
         $script:HermesCrewSigs = @{}

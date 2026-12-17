@@ -218,7 +218,11 @@ ordenados del más reciente al más viejo. Así, las escrituras de mantenimiento
 de Hermes (housekeeping horario, checkpoints del gateway) que tocan
 `state.db`/`state.db-wal` sin un turno **no** marcan activo a nadie. La consulta
 solo se lanza ante cambio de `mtime` (reintento acotado si falla; sin candidatos
-nuevos no se spawnea nada) y la caché de validación expira sola a los 150 s.
+nuevos no se spawnea nada) y la caché de validación expira sola a los 150 s. Al
+acercarse la expiración (últimos 30 s de la ventana) se revalida como máximo
+**una vez cada 30 s** —nunca en cada tick—, y solo si el perfil sigue dentro de
+la ventana; si el `mtime` vuelve a cambiar (un turno real), se valida de
+inmediato.
 Un turno real actualiza `last_activity_at` y el `mtime`, por lo que el chip
 aparece en **≤ 5 s**. La ventana se informa en `hermesActiveWindow` de
 `overlay.state.json`.
@@ -304,7 +308,8 @@ arranca un turno, el chip aparece en ≤ 5 s; sin actividad, desaparece a los
   `sessions` (tokens, costo, actividad); **no** lee contenido de mensajes ni
   prompts, no ejecuta escrituras y no usa la red. El escaneo vivo de nombres
   consulta el `mtime` (metadato) de `state.db` y `state.db-wal` y, solo cuando
-  ese `mtime` cambia, pide read-only a `hermes-spend.py` la fecha
+  ese `mtime` cambia (o una revalidación acotada cada 30 s en los últimos 30 s
+  de la ventana), pide read-only a `hermes-spend.py` la fecha
   `last_activity_at` de `sessions` de ese perfil; no lee contenido de mensajes
   ni escribe nada.
 

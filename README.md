@@ -1,27 +1,37 @@
 # OpenCode Usage Overlay
 
 Widget flotante, siempre encima, con el uso de OpenCode en tiempo real y el tema
-**BITÁCORA** (bitácora de a bordo): encabezado con emblema del sombrero de paja,
-pill de estado (`¡al abordaje!` / `en guardia`), `Sesión`/`Hoy`, `PLAN GO` y la
-sección `TRIPULACIÓN` con chips de los perfiles de Hermes activos (miniatura
-circular + alias).
+**BITÁCORA v3** (rediseño vertical, 460 px): card petróleo oscuro, barquito
+vectorial + `BITÁCORA`, panel `SESIÓN` | `HOY` con badge `Hermes hoy: N tok`,
+`PLAN GO` con leyenda `Trabajó durante X`, y `TRIPULACIÓN` como **tira fija de
+7 avatares** (Luffy, Zoro, Nami, Usopp, Franky, Chopper, Robin) con `● Activo`
+o `zZ Zzz`.
 
 ![Vista del widget](preview.png)
 
 ```
-[emblema] BITÁCORA                          ● ¡al abordaje!
-opencode/deepseek-v4.1-flash-free
-Sesión                    472.2 k              $0.00
-Hoy                       456.4 k              $0.00
-──────────────────────────────────────────────────────
-PLAN GO
-5 h     ▓▓▓░░░░░░░░  42%   ↻ 14:36
-Semana  ▓▓▓▓▓░░░░░░  68%   ↻ sáb
-Mes     ▓▓▓▓▓▓▓▓▓░░  91%   ↻ 25/11
-──────────────────────────────────────────────────────
-TRIPULACIÓN                    Hermes hoy 8.41 M tok
-(◉ luffy) (◉ zoro) (◉ robin)
-2 pasos hoy · caché 1.2 k
+┌────────────────────────────────────────────── 460 DIP ──┐
+│ ▁▁▁▁▁▁ ▁▁ (grip 34×4)                             [⇄]  │  franja de arrastre 28
+│ [barquito]  BITÁCORA                         ⚓ ¡al abordaje! │
+│             opencode/deepseek-v4.1-flash-free          │
+│ ┌───────────────────────┬──────────────────────────┐   │
+│ │ SESIÓN                │ HOY                      │   │
+│ │ 4.6 k  $0.00          │ 12.2 k  $0.00            │   │
+│ │ [🧭 Hermes hoy: 13.07 M tok]                      │   │
+│ └───────────────────────┴──────────────────────────┘   │
+│ PLAN GO                            Trabajó durante 1m 13s │
+│ 5 h     ▓▓░░░░░░░░░░   2.0%   🕐 02:53                 │
+│ Semana  ▓▓▓▓▓░░░░░░░  24%     📅 dom                   │
+│ Mes     ▓▓▓▓▓▓▓▓▓▓░░  70%     📅 30/12                 │
+│ ─────────────────────────────────────────────────────  │
+│ TRIPULACIÓN                                  7 agentes │
+│ ┌────────────────────────────────────────────────────┐ │
+│ │ (avatares 34 con aro)  ◉L   ◉Z   ◉N   ◉U  ◉F  ◉C  ◉R │ │
+│ │ (pills: ● Activo / zZ Zzz)                         │ │
+│ │ Luffy Zoro Nami Usopp Franky Chopper Robin         │ │
+│ └────────────────────────────────────────────────────┘ │
+│ ⚓ 2 pasos hoy · caché 1.2 k                    ✦      │
+└────────────────────────────────────────────────────────┘
 ```
 
 Sin dependencias externas: es WPF sobre Windows PowerShell 5.1 (viene con Windows 10/11).
@@ -77,11 +87,12 @@ powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File overlay.ps1 -Demo
 
 | Acción | Qué hace |
 |---|---|
-| Arrastrar | Mueve el widget (la posición se guarda) |
+| Arrastrar | Mueve el widget (la posición se guarda; al arrancar se reacomoda si quedó fuera del área de trabajo, p. ej. barra de tareas o escalado 125/150 %) |
 | Doble clic | Colapsa / expande (nunca se pierde) |
-| Clic derecho | Menú: siempre visible, colapsar, ocultar a la bandeja, copiar resumen, salir |
+| Clic derecho | Menú: siempre visible, colapsar/expandir, **Vista ▸ Tarjeta \| Barra**, ocultar a la bandeja, copiar resumen, salir |
+| Botón ⇄ (franja superior derecha) | Control visible para cambiar de vista (`Cambiar a vista barra` en Tarjeta / `Cambiar a vista tarjeta` en Barra); no inicia el arrastre. La vista Barra (horizontal, spec v3h) se agrega en su tarjeta; mientras tanto el botón y el ítem `Vista` comparten la misma rutina y dejan `overlay.settings.json` → `view` (`"card"` por defecto) |
 | Icono en la bandeja | Doble clic muestra/oculta; menú con las mismas opciones |
-| Hover | Tooltip con el desglose de la sesión; en Sesión, Hoy y PLAN GO el tooltip explica de dónde sale cada dato |
+| Hover | Tooltip con el desglose de la sesión; en Sesión, Hoy y PLAN GO el tooltip explica de dónde sale cada dato. En cada columna de la tripulación: `Nombre · Rol — activo (trabajando hace X)` o `— en reposo · Última actividad: …`. En `7 agentes`: la tripulación fija (y otros perfiles activos, si los hay) |
 
 Si lo ocultaste (menú → "Ocultar a la bandeja"), volvé a mostrarlo con doble clic
 en el icono de la bandeja del sistema o abriendo `start-overlay.vbs`: el lanzador
@@ -98,6 +109,7 @@ segunda).
 | Actividad de Hermes (gateway, agentes) | `GET /api/status` del gateway local de Hermes (loopback, sin auth), cada 5 s; fallback `%LOCALAPPDATA%\hermes\gateway_state.json` |
 | Gasto de Hermes hoy (tokens) y perfiles activos (fallback) | `hermes-spend.py` read-only sobre `%LOCALAPPDATA%\hermes\state.db` y `profiles\*\state.db`, cada 60 s |
 | Nombres de la tripulación activa | Escaneo de `mtime` de `profiles\<slug>\state.db-wal` (y `state.db`) de los 7 perfiles de la tripulación dentro de `overlay.ps1` cada ~1 s, sin spawn; ante cambio de `mtime` se valida read-only contra `sessions` (`hermes-spend.py --crew-activity`); el `active` del helper queda de fallback |
+| `Trabajó durante X` (leyenda de PLAN GO) y tooltips de rol/estado | `hermes-spend.py --crew-activity` (misma consulta read-only) agrega `leases` de `session_turn_leases` vigentes (`expires_at > ahora`) por perfil: `X = ahora − min(acquired_at)` de los perfiles activos; `lastDesc` trae `sessions.last_activity_description` para el tooltip. Si no hay tripulantes activos o lease vigente, la leyenda se oculta |
 
 `Sesión` y `Hoy` salen del **server local** de OpenCode. El uso que va por
 API (por ejemplo Hermes con `OPENCODE_GO_API_KEY` directo contra `opencode.ai`)
@@ -127,29 +139,60 @@ Coste: 1 request local cada 2 s (~50 ms), el de hoy cada 15 s y el de límites
 cada 60 s (~0.2 s). Solo se consulta `opencode.ai` si la fuente local no
 devolvió límites y hay credencial `opencode-go` o `OPENCODE_GO_API_KEY`.
 
-## Tema visual (BITÁCORA / TRIPULACIÓN)
+## Tema visual (BITÁCORA v3, 460 × 517–519 DIP)
 
-El widget usa una paleta cálida oscura (fondo `#16110D` al 98 %, doble marco
-dorado `#9C7A34` / `#33F2C14E` al 20 %, acentos ámbar `#F5B544`, verde `#34C98B`
-y coral `#F0665C`) con ancho fijo de **332 px** y alto según contenido
-(**288 px** con una fila de chips, **324 px** con dos).
+El widget usa la **paleta Bitácora nocturna** (spec v3): card petróleo `#0F171F` al 97 %
+de opacidad con borde `#2B3947` (radio 20), acentos oro `#E8B44A`, verde menta
+`#3BD98B` para lo activo y coral `#FF6B6B` para límite/error, tipografía
+`Segoe UI`. Ancho fijo **460 px** (`Width="460"`), alto según contenido (medido
+**517–519 px** con el título; nunca supera 560). Entra completo en 1920×1080 al
+100/125/150 %; al arrancar se reacomoda dentro del área de trabajo si la
+posición guardada quedó fuera (barra de tareas, otro monitor).
 
-- **Cabecera**: emblema vectorial del sombrero de paja/Jolly Roger (26 px) +
-  rótulo `BITÁCORA`; a la derecha el pill de estado: `¡al abordaje!` (punto ámbar
-  con pulso y glow) cuando trabaja OpenCode local o Hermes, `en guardia` (punto
-  verde) en reposo, `límite` y `sin conexión` en rojo. La línea de abajo sigue
-  siendo el modelo (`opencode/<modelo>`).
-- **Sesión / Hoy** con tokens y costo, y **PLAN GO** con las 3 barras (verde
-  <70 %, ámbar 70–89,9 %, coral ≥90 %), `%` y próximo reset. El pie muestra los
-  pasos/caché del día o el estado de PLAN GO, y el costo estimado de Hermes sigue
-  **sin mostrarse**.
-- **TRIPULACIÓN**: a la izquierda el rótulo y a la derecha `Hermes hoy N M tok`
-  (o `Hermes hoy sin datos`). Debajo, un chip por perfil activo con la
-  **miniatura circular real de su avatar** (24 px, aro dorado fino) y su alias
-  (`luffy`, `zoro`, `nami`, …; el slug completo va en el tooltip). Con más de 7
-  activos se muestran 7 chips + `+N` y la fila hace wrap (máximo 2 filas); con 0
-  activos se ve un chip tenue con el avatar genérico (Jolly Roger) + `sin
-  actividad` + `en los últimos 150 s`; sin gateway, `Hermes sin gateway`.
+- **Franja de arrastre (28 px)**: grip centrado 34×4 y, arriba a la derecha, el
+  botón **⇄** 24×24 (`Cambiar a vista barra`; hover fondo `#3B4B5B` + icono
+  `#EBD5A4`). El botón no arrastra (`Handled` en `MouseLeftButtonDown`) y la
+  franja sigue siendo zona de arrastre. Es el control visible para cambiar de
+  vista; comparte rutina con el menú `Vista ▸ Tarjeta | Barra`.
+- **Cabecera**: barquito vectorial 44×44 (carabela con vela, foque, banderín y
+  ola; `Path`/`Ellipse`, sin imágenes ni fuentes de íconos), `BITÁCORA` 23 Bold
+  oro y debajo `opencode/<modelo>` 13. A la derecha el **pill de estado**
+  (32 px, radio 16): **`¡al abordaje!`** con ancla y pulso de opacidad + glow
+  cuando trabaja OpenCode local o Hermes; **`en guardia`** (punto verde) en
+  reposo; **`límite`** y **`sin conexión`** (punto coral) según `límite` del
+  plan Go o server local caído.
+- **Panel SESIÓN | HOY**: recuadro con borde oro tenue `#8A6E3C` (radio 14) y
+  divisor vertical; `SESIÓN` y `HOY` con valor grande (25 Bold) y costo
+  (14, `$0.00` si es 0). Debajo de `SESIÓN`, el badge **`Hermes hoy: N tok`**
+  con brújula (o `Hermes hoy: sin datos` en gris si el helper no respondió).
+  Nunca se muestra el costo estimado de Hermes.
+- **PLAN GO**: rótulo + leyenda **`Trabajó durante X`** a la derecha (sólo si
+  hay tripulantes activos con lease de turno vigente en `session_turn_leases`;
+  formato `45s`, `1m 13s`, `1h 04m`; si no hay dato se oculta sin dejar hueco).
+  Tres filas `5 h` / `Semana` / `Mes` con barra de 232×8 (riel `#263441`),
+  relleno y `%` en menta (<70 %), ámbar (70–89,9 %) o coral (≥90 %), `%` con un
+  decimal si < 10 y entero si ≥ 10. A la derecha, ícono (reloj en `5 h`,
+  calendario en `Semana`/`Mes`) + próximo reset: `HH:mm` (`02:53`), día
+  (`dom`) o `dd/MM` (`30/12`); sin dato → `—` y se oculta el reset.
+- **TRIPULACIÓN**: rótulo + `7 agentes` fijo. **Tira fija de 7 columnas**
+  (siempre las 7, en orden Luffy, Zoro, Nami, Usopp, Franky, Chopper, Robin):
+  avatar real 34×34 (`avatars\<slug>.png`), aro superpuesto (verde 3 px + halo
+  si activo; gris 2 px en reposo), pill de 18 solapada 9 px sobre el avatar
+  (`● Activo` verde o `zZ Zzz` gris) y el nombre Capitalizado debajo. Los
+  perfiles que no son tripulación (`arqui`, `godot`, `video`, `default`) nunca
+  entran en la tira.
+- **Pie**: ancla + `N pasos hoy · caché X` (o el error de Plan Go en ámbar, o
+  `sin datos de hoy` / `sin actividad local hoy`), y rosa de los vientos
+  vectorial a la derecha.
+
+### Botón/menú de cambio de vista
+
+`overlay.settings.json` admite `"view": "card" | "bar"` (default `"card"`). El
+botón **⇄** de la franja y el menú `Vista ▸ Tarjeta | Barra` (tilde en la
+activa) llaman a la misma rutina (`Set-View`). La **vista Barra** (horizontal,
+820×72, spec v3h) se implementa en su tarjeta; hasta entonces `Set-View` sólo
+aplica `card` y el botón/ítem queda presente sin cambiar el layout ni el
+archivo de settings.
 
 ### Avatares (`avatars/`)
 
@@ -159,23 +202,27 @@ y coral `#F0665C`) con ancho fijo de **332 px** y alto según contenido
   reducidas a **PNG RGBA de 48×48** con un aro `#B98A2E` de 2 px horneado.
 - El repo guarda las miniaturas en `avatars\<slug>.png` (12 archivos: 11 perfiles
   + `generico.png`, ~65 KB en total), **relativas a `overlay.ps1`**: el widget no
-  lee `%LOCALAPPDATA%` ni internet en tiempo de ejecución.
-- `generico.png` es el fallback (avatar Jolly Roger) para un slug desconocido
-  (perfil nuevo) o si faltara el archivo de un perfil: el chip nunca queda vacío
-  ni con la imagen rota.
-- El alias visible al lado de la miniatura es el que identifica al agente; el
-  tooltip de cada chip muestra `Hermes: <slug> activo en los últimos 150 s`.
+  lee `%LOCALAPPDATA%` ni internet en tiempo de ejecución. Se dibujan a 34 px
+  (`HighQuality`) y el aro de estado se pinta **encima** (elipse superpuesta),
+  sin modificar los PNG.
+- `generico.png` es el fallback para un slug desconocido o si faltara el archivo
+  de un perfil: la columna nunca queda vacía ni con la imagen rota.
+- Tooltip de cada columna: `Luffy · Capitán — activo (trabajando hace 1m 13s)` /
+  `Zoro · Desarrollo — en reposo · Última actividad: receiving stream response`
+  (la descripción sale de `sessions.last_activity_description`; si está vacía,
+  sólo `en reposo`).
 - Uso local/privado: las imágenes son los avatares de los perfiles Hermes del
-  usuario; no se descargan de terceros. El tema (BITÁCORA, tripulación, sombrero
-  de paja) está inspirado en One Piece.
+  usuario; no se descargan de terceros. El tema (BITÁCORA, tripulación, barquito)
+  está inspirado en One Piece.
 
 ## Hermes: actividad y gasto de hoy
 
-El bloque **TRIPULACIÓN** y el pill de estado muestran la actividad de **Hermes**
-(si Hermes está instalado en el equipo; si no, la fila dice `Hermes hoy sin datos`
-y el resto sigue igual). El pill muestra **`¡al abordaje!`** cuando hay actividad
-en el server local de OpenCode **o** cuando el gateway de Hermes está ocupado o
-tiene agentes activos; si no, `en guardia`.
+La tira **TRIPULACIÓN** (7 columnas fijas), el badge **`Hermes hoy`** del panel
+y el pill de estado muestran la actividad de **Hermes** (si Hermes está instalado
+en el equipo; si no, el badge dice `Hermes hoy: sin datos` y el resto sigue
+igual). El pill muestra **`¡al abordaje!`** cuando hay actividad en el server
+local de OpenCode **o** cuando el gateway de Hermes está ocupado o tiene agentes
+activos; si no, `en guardia`.
 
 ### Actividad del gateway (agentes activos)
 
@@ -189,21 +236,21 @@ tiene agentes activos; si no, `en guardia`.
   con `/api/status` (timeout 500 ms, 200 + JSON con `gateway_running`) y el
   puerto elegido se cachea; se redescubre cada ~60 s o ante un fallo.
 - Consulta cada ~5 s. `Hermes busy = gateway_busy -o active_agents > 0 -o
-  active_sessions > 0`; el número que se muestra es `active_agents` del gateway.
+  active_sessions > 0`; el número que se informa es `active_agents` del gateway.
 - Fallback: si el HTTP no responde (o no hay puerto válido), se lee
   `gateway_state.json` solo si el PID del gateway sigue vivo y
   `gateway_state == "running"` (`active_agents` es entonces el número). Si
   tampoco hay archivo/PID vivo, Hermes queda offline y el tooltip muestra
-  `Hermes: sin gateway` (el bloque TRIPULACIÓN muestra un chip tenue con el
-  avatar genérico y `Hermes sin gateway`).
-- Tooltip (fila TRIPULACIÓN, chips, pill de estado y widget): estado del gateway,
-  agentes activos, sesiones activas, fuente y hora local de `gateway_updated_at`.
+  `Hermes: sin gateway`.
+- Tooltip de la tira/pill: estado del gateway, agentes activos, sesiones
+  activas, fuente y hora local de `gateway_updated_at`.
 
 ### Nombres de los agentes activos
 
-Solo se muestran los **7 perfiles de la tripulación** (`luffy-orquestador`,
-`zoro-dev`, `nami-producto`, `usopp-ux`, `franky-arquitecto`, `chopper-qa`,
-`robin-control`); `arqui`, `godot`, `video` y `default` nunca aparecen.
+Solo pueden aparecer como activos los **7 perfiles de la tripulación**
+(`luffy-orquestador`, `zoro-dev`, `nami-producto`, `usopp-ux`,
+`franky-arquitecto`, `chopper-qa`, `robin-control`); `arqui`, `godot`, `video` y
+`default` nunca aparecen en la tira ni en `hermesActiveNames`.
 
 Los **nombres** salen de un escaneo barato de metadatos que hace el propio
 `overlay.ps1` cada ~1 s, **sin spawnear Python**: recorre los
@@ -223,8 +270,9 @@ acercarse la expiración (últimos 30 s de la ventana) se revalida como máximo
 **una vez cada 30 s** —nunca en cada tick—, y solo si el perfil sigue dentro de
 la ventana; si el `mtime` vuelve a cambiar (un turno real), se valida de
 inmediato.
-Un turno real actualiza `last_activity_at` y el `mtime`, por lo que el chip
-aparece en **≤ 5 s**. La ventana se informa en `hermesActiveWindow` de
+Un turno real actualiza `last_activity_at` y el `mtime`, por lo que la columna
+pasa a `● Activo` (aro verde) en **≤ 5 s** y se apaga a los ~150 s sin
+actividad. La ventana se informa en `hermesActiveWindow` de
 `overlay.state.json`.
 
 `hermes-spend.py` sigue corriendo cada ~60 s para tokens/costo y su lista
@@ -235,21 +283,23 @@ aparece en **≤ 5 s**. La ventana se informa en `hermesActiveWindow` de
 (filtrados a la tripulación). Cuentan también las sesiones `hidden = 1` (el chat
 del bot orquestador está oculto en la lista pero trabaja).
 
-Cada perfil activo se muestra como un **chip** en `TRIPULACIÓN`: la miniatura
-circular de su avatar (`avatars\<slug>.png`) y el alias corto (el slug sin el
-sufijo desde el primer `-`: `luffy-orquestador` → `luffy`, `zoro-dev` → `zoro`,
-`robin-control` → `robin`, `usopp-ux` → `usopp`), en el orden de la lista. Se
-muestran hasta 7 chips; si hay más, el 8.º ítem es `+N` (con los alias ocultos en
-su tooltip) y la fila hace wrap en una segunda línea. El tooltip de cada chip
-lleva el slug completo (`Hermes: luffy-orquestador activo en los últimos 150 s`) y
-el tooltip de la fila/pill lleva la **lista completa de slugs** y el umbral usado.
-El texto `Hermes N: …` usa como número la **cantidad de nombres validados**
-cuando hay nombres (nunca menos nombres que el número, y nunca `Hermes 0:` si
-hay nombres); `hermesAgents` en `overlay.state.json` sigue siendo
-`active_agents` del gateway. Si no hay nombres disponibles pero el gateway
-informa agentes, queda el chip tenue `Hermes N activo(s)`. Para un perfil que
-arranca un turno, el chip aparece en ≤ 5 s; sin actividad, desaparece a los
-~150 s.
+La tira de **TRIPULACIÓN** tiene siempre **7 columnas fijas** (Luffy, Zoro,
+Nami, Usopp, Franky, Chopper, Robin): un perfil de esa lista está activo si su
+slug está en `hermesActiveNames` (aro verde 3 px + halo y pill `● Activo`); si
+no, queda en reposo (`zZ Zzz`, aro gris 2 px). El número visible es
+`7 agentes` (constante), no el conteo del gateway. Si viene `active` del helper
+con perfiles que no son tripulación, no entran en la tira: solo se nombran en
+el tooltip de `7 agentes` (`además activos: …`). `hermesActiveNames` en
+`overlay.state.json` lista los slugs activos validados y es lo que se pinta;
+`hermesAgents` sigue siendo `active_agents` del gateway.
+
+La leyenda **`Trabajó durante X`** de PLAN GO sale de `session_turn_leases` de
+los perfiles activos (`hermes-spend.py --crew-activity` agrega `leases`:
+`since = MIN(acquired_at)`, `until = MAX(expires_at)` de los leases vigentes
+`expires_at > ahora`, más `lastDesc` con `last_activity_description` para los
+tooltips). `X = ahora − min(acquired_at)` de los perfiles activos; si no hay
+tripulantes activos o ningún lease vigente, la leyenda se oculta. El texto
+vigente queda en `workLegend` y el epoch en `workSince` de `overlay.state.json`.
 
 ### Gasto de Hermes hoy
 
@@ -257,7 +307,7 @@ arranca un turno, el chip aparece en ≤ 5 s; sin actividad, desaparece a los
   ~60 s con el Python de Hermes (`%LOCALAPPDATA%\hermes\tools\python-*\python.exe`;
   si no está, `python` del PATH) en un proceso aparte que no bloquea la UI.
 - Abre **solo lectura** (`file:...?mode=ro&immutable=0`, timeout 0.5 s) cada
-  `state.db` de `%LOCALAPPDATA%\hermes` (raíz y `profiles\*\state.db`) y lee
+  `state.db` de `%LOCALAPPDATA%\hermes` (raíz y `profiles\*`\`state.db`) y lee
   únicamente agregados numéricos de la tabla `sessions`; no escribe, no abre
   mensajes ni prompts.
 - Criterio de **"hoy"**: sesiones con `coalesce(last_activity_at, started_at)`
@@ -272,10 +322,11 @@ arranca un turno, el chip aparece en ≤ 5 s; sin actividad, desaparece a los
   hasta ~60 s de atraso.
 - El costo estimado (`estimated_cost_usd`) se calcula y queda como dato interno
   en `overlay.state.json` (`hermesTodayCostUsd`), pero **no se muestra** en la
-  interfaz. En la fila `TRIPULACIÓN` se ve `Hermes hoy 8.41 M tok` (y el texto
-  plano equivalente queda en `hermesText` de `overlay.state.json`).
+  interfaz. En el badge del panel se ve `Hermes hoy: 8.41 M tok` (o
+  `Hermes hoy: sin datos`) y el texto plano equivalente queda en `hermesText` de
+  `overlay.state.json`.
 - Si el helper falla (no hay Python, falta el archivo, base bloqueada o salida
-  inválida), no se muestra el gasto (`Hermes hoy sin datos`) y el widget sigue.
+  inválida), no se muestra el gasto (`Hermes hoy: sin datos`) y el widget sigue.
 - No confundir con `hermes insights --days 1`: ese reporte mira **un solo
   perfil** (el activo), usa una ventana móvil de 24 h por `started_at`, suma la
   caché dentro del total y toma `session_model_usage`; el widget agrega **todos
@@ -305,13 +356,15 @@ arranca un turno, el chip aparece en ≤ 5 s; sin actividad, desaparece a los
   token), `gateway_state.json` como fallback y los `state.db` en solo lectura.
   Nada de Hermes sale de la máquina.
 - `hermes-spend.py` solo lee agregados numéricos y fechas de la tabla
-  `sessions` (tokens, costo, actividad); **no** lee contenido de mensajes ni
-  prompts, no ejecuta escrituras y no usa la red. El escaneo vivo de nombres
-  consulta el `mtime` (metadato) de `state.db` y `state.db-wal` y, solo cuando
-  ese `mtime` cambia (o una revalidación acotada cada 30 s en los últimos 30 s
-  de la ventana), pide read-only a `hermes-spend.py` la fecha
-  `last_activity_at` de `sessions` de ese perfil; no lee contenido de mensajes
-  ni escribe nada.
+  `sessions` (tokens, costo, actividad), `session_turn_leases` (epochs
+  `acquired_at`/`expires_at` de los leases vigentes) y
+  `sessions.last_activity_description` (texto de estado del turno); **no** lee
+  contenido de mensajes ni prompts, no ejecuta escrituras y no usa la red. El
+  escaneo vivo de nombres consulta el `mtime` (metadato) de `state.db` y
+  `state.db-wal` y, solo cuando ese `mtime` cambia (o una revalidación acotada
+  cada 30 s en los últimos 30 s de la ventana), pide read-only a
+  `hermes-spend.py` la fecha `last_activity_at` y el lease del perfil; no lee
+  contenido de mensajes ni escribe nada.
 
 ## Inicio automático con Windows
 
@@ -332,13 +385,12 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File autostart.ps1 -Remove
 |---|---|
 | `overlay.ps1` | La app |
 | `avatars\` | Miniaturas circulares 48×48 (PNG RGBA) de los avatares reales de los perfiles Hermes + `generico.png` de fallback; las carga `overlay.ps1` desde su carpeta |
-| `hermes-spend.py` | Helper read-only (Python stdlib) del gasto de Hermes de hoy y perfiles activos; lo invoca `overlay.ps1` cada ~60 s |
+| `hermes-spend.py` | Helper read-only (Python stdlib) del gasto de Hermes de hoy y perfiles activos; lo invoca `overlay.ps1` cada ~60 s y, en `--crew-activity`, valida nombres/leases/último estado de turno |
 | `start-overlay.vbs` | Lanzador sin consola (muestra/expande si ya corre) |
 | `watch-opencode.vbs` | Lanzador en modo vigilante (aparece con OpenCode) |
 | `autostart.ps1` | Alta/baja del inicio automático |
-| `overlay.settings.json` | Posición y preferencias (se crea solo, ignorado por Git) |
-| `overlay.state.json` | Estado para depuración (se crea solo, ignorado por Git) |
-| `preview.png` | Vista de ejemplo del widget |
+| `overlay.settings.json` | Posición y preferencias: `left`, `top`, `topmost`, `collapsed`, `opacity`, `view` (`card` por defecto) (se crea solo, ignorado por Git) |
+| `overlay.state.json` | Estado para depuración (se crea solo, ignorado por Git): los 26 campos de siempre + `view`, `workLegend` (`Trabajó durante…` vigente) y `workSince` (epoch del lease activo más antiguo o `null`) |
 
 ## Problemas comunes
 
@@ -356,23 +408,26 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File autostart.ps1 -Remove
   nunca se sugiere `/connect`. El resto del widget sigue funcionando.
 - **No aparece el icono de la bandeja**: ejecutá con `-NoTray` para descartar
   conflictos con el shell.
-- **El bloque TRIPULACIÓN dice `Hermes hoy sin datos`**: el helper no pudo
-  correr. Mirá el tooltip de ese texto (dice el motivo: `sin python`, `falta
+- **El badge del panel dice `Hermes hoy: sin datos`**: el helper no pudo
+  correr. Mirá el tooltip de ese badge (dice el motivo: `sin python`, `falta
   hermes-spend.py`, `helper sin datos`…), que exista el Python de Hermes en
   `%LOCALAPPDATA%\hermes\tools\` y que `hermes-spend.py` esté junto a
   `overlay.ps1`. Si Hermes no está instalado en el equipo, es lo esperado.
-- **El tooltip dice `Hermes: sin gateway`** (o el chip tenue dice `Hermes sin
-  gateway`): el gateway de Hermes no está corriendo (o no dejó
-  `gateway_state.json` con un PID vivo). El widget sigue mostrando OpenCode
-  normalmente.
-- **Un chip muestra el avatar genérico (Jolly Roger) para un perfil nuevo**: no
-  hay `avatars\<slug>.png` para ese slug; se usa `generico.png` como fallback.
-  Si querés su foto real, agregá la miniatura al archivo de `avatars\`.
-- **Los nombres no coinciden con el número**: el número es `active_agents` del
-  gateway; los nombres son perfiles de la tripulación con `last_activity_at`
+- **El tooltip dice `Hermes: sin gateway`**: el gateway de Hermes no está
+  corriendo (o no dejó `gateway_state.json` con un PID vivo). El widget sigue
+  mostrando OpenCode normalmente; la tira queda toda en reposo (`zZ Zzz`)
+  salvo que el escaneo local tenga actividad validada.
+- **`Trabajó durante X` no aparece**: no hay ningún tripulante activo (ventana
+  de 150 s) o ninguno tiene un lease vigente en `session_turn_leases`. Es el
+  comportamiento esperado (la leyenda se oculta, no se inventa un valor).
+- **Una columna muestra el avatar genérico (Jolly Roger)**: falta
+  `avatars\<slug>.png` para ese slug; se usa `generico.png` como fallback. Si
+  querés su foto real, agregá la miniatura al archivo de `avatars\`.
+- **`7 agentes` no es el conteo del gateway**: es la tripulación fija (7
+  perfiles). Quienes están `● Activo` son los que tienen `last_activity_at`
   reciente (≤150 s) validada read-only contra `sessions` cuando cambia el mtime
-  de `state.db-wal`/`state.db`. Si hay nombres, el texto usa la cantidad de
-  nombres como número; `hermesAgents` en el state sigue siendo el del gateway.
+  de `state.db-wal`/`state.db`; `hermesAgents` y `hermesActiveNames` en el
+  state siguen siendo los del gateway y los slugs validados.
 - **Borrás la carpeta del widget**: no afecta a OpenCode; solo se pierde el widget.
 
 ## Licencia

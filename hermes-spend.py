@@ -34,11 +34,21 @@ Salida: {"ok": true, "day": "YYYY-MM-DD", "since": <epoch>, "tokens": N,
 Modo validacion rapida (lo usa overlay.ps1 solo cuando cambia el mtime de un
 candidato a activo; no agrega el gasto del dia):
   <python> hermes-spend.py --crew-activity [--only=slug1,slug2,...]
-Salida: {"ok": true, "activeWindowS": 150, "lastActivity": {"perfil": <epoch|null>, ...}}
+Salida: {"ok": true, "activeWindowS": 150, "lastActivity": {"perfil": <epoch|null>, ...},
+         "lastDesc": {"perfil": "..."}, "leases": {"perfil": {"since": <epoch>,
+         "until": <epoch>} | null}, "workSince": <epoch|null>,
+         "workUntil": <epoch|null>, "errors": N}
   "lastActivity" = MAX(coalesce(last_activity_at, started_at)) por perfil
   (archived=0, incluye hidden), solo lectura. El widget compara ese epoch
   contra la ventana activa: un toque de mantenimiento en state.db no cambia
   last_activity_at, un turno real si.
+  "lastDesc" = last_activity_description de la sesion mas reciente del perfil
+  (solo texto de estado del turno; vacio si no hay).
+  "leases" = de session_turn_leases del perfil: since=MIN(acquired_at),
+  until=MAX(expires_at) de los leases VIGENTES (expires_at > ahora) o null.
+  "workSince"/"workUntil" = min(since)/max(until) entre los perfiles
+  consultados: base de la leyenda "Trabajo durante X" del widget (oculta si
+  no hay lease vigente).
 
 El Hermes home es %LOCALAPPDATA%\\hermes (no se usa HERMES_HOME: el widget
 agrega TODOS los perfiles, no solo el activo). --home solo sirve para pruebas.
@@ -72,6 +82,17 @@ SQL_ACTIVE = (
 SQL_LAST = (
     "SELECT MAX(COALESCE(last_activity_at, started_at)) FROM sessions "
     "WHERE COALESCE(archived, 0) = 0"
+)
+
+SQL_DESC = (
+    "SELECT last_activity_description FROM sessions "
+    "WHERE COALESCE(archived, 0) = 0 "
+    "ORDER BY COALESCE(last_activity_at, started_at) DESC LIMIT 1"
+)
+
+SQL_LEASES = (
+    "SELECT MIN(acquired_at), MAX(expires_at) FROM session_turn_leases "
+    "WHERE expires_at > ?"
 )
 
 
@@ -145,14 +166,34 @@ def main_crew_activity(home):
         wanted = set(only)
         entries = [(slug, db) for slug, db in entries if slug in wanted]
     win = active_window()
+    now = time.time()
     last_activity = {}
+    last_desc = {}
+    leases = {}
     errors = 0
+    work_since = None
+    work_until = None
     for slug, db in entries:
         conn = None
         try:
             conn = sqlite3.connect(ro_uri(db), uri=True, timeout=TIMEOUT_S)
             row = conn.execute(SQL_LAST).fetchone()
             last_activity[slug] = float(row[0]) if row and row[0] is not None else None
+            drow = conn.execute(SQL_DESC).fetchone()
+            last_desc[slug] = (str(drow[0]) if drow and drow[0] else "")[:200]
+            lrow = None
+            try:
+                lrow = conn.execute(SQL_LEASES, (now,)).fetchone()
+            except Exception:
+                lrow = None
+            lease = None
+            if lrow and lrow[0] is not None and lrow[1] is not None:
+                lease = {"since": float(lrow[0]), "until": float(lrow[1])}
+                if work_since is None or lease["since"] < work_since:
+                    work_since = lease["since"]
+                if work_until is None or lease["until"] > work_until:
+                    work_until = lease["until"]
+            leases[slug] = lease
         except Exception:
             errors += 1
         finally:
@@ -166,6 +207,10 @@ def main_crew_activity(home):
         "ok": bool(ok),
         "activeWindowS": int(win),
         "lastActivity": last_activity,
+        "lastDesc": last_desc,
+        "leases": leases,
+        "workSince": work_since,
+        "workUntil": work_until,
         "errors": int(errors),
     }
     if not ok:

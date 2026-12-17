@@ -2,27 +2,30 @@
 
 Widget flotante, siempre encima, con el uso de OpenCode en tiempo real y el tema
 **BITÁCORA v3**, con **dos vistas** intercambiables desde la interfaz: la
-**Tarjeta** vertical (460 px) y la **Barra** horizontal (1200 × 176 DIP).
+**Tarjeta** vertical (460 px) y la **Barra** compacta **dentro de la barra de
+tareas de Windows** (560 × ~44 DIP, spec v4c).
 
 La **Tarjeta** usa card petróleo oscuro, barquito (sticker real `assets\barquito.png` 44×44) + `BITÁCORA`, panel
 `SESIÓN` | `HOY` con badge `Hermes hoy: N tok`, `PLAN GO` con leyenda `Trabajó
 durante X`, y `TRIPULACIÓN` como **tira fija de 7 avatares** (Luffy, Zoro, Nami,
 Usopp, Franky, Chopper, Robin) con `● Activo` o `zZ Zzz`.
 
-La **Barra** (spec v4h) es una **barra grande glass 1200 × 176 DIP** (radio 26,
-gradiente azul/petróleo, borde `#738799`) con 3 bloques separados por divisores:
-`[barquito 62 + BITÁCORA 19 + pill ¡al abordaje!/en guardia + modelo] |
-[TRIPULACIÓN · 7 AGENTES: tira de 7 avatares de 68 con aro verde/punto o globito
-z² + nombres] | [PLAN GO: estado local + 3 filas tipo pill (5 h teal / Sem verde /
-Mes ámbar) con % y riel 155×7] + botón ⇄ 32×32 al extremo derecho`. El botón **⇄** de
-ambas vistas y el menú `Vista ▸ Tarjeta | Barra` alternan al instante y la vista
-se recuerda al relanzar.
+La **Barra** (spec v4c) conserva la estética v4h (glass azul/petróleo, borde
+`#738799`, acentos oro/teal/verde/ámbar, barquito real y avatares reales) pero es
+**compacta y vive DENTRO de la barra de tareas de Windows**: 560 × ~44 DIP
+(alto de la barra de tareas − 4), apoyada sobre la franja de la barra de tareas
+(Topmost), centrada verticalmente y por defecto en el hueco libre a la izquierda
+de la bandeja (`left = WorkArea.Right − 560 − margenBandeja`, `margenBandeja`
+default 240 DIP). Una sola línea: `[barquito 30 + punto de estado] │
+[7 avatares 30: aro verde + punto o atenuado] │ [5h/Sem/Mes mini-barras 90×4 con
+% 10 Bold] │ [⇄ 20×20]`. Sin `BITÁCORA` ni pill visibles: el estado, el modelo,
+Sesión/Hoy/Hermes hoy van en el tooltip del barquito. El botón **⇄** de ambas
+vistas y el menú `Vista ▸ Tarjeta | Barra` alternan al instante y la vista se
+recuerda al relanzar.
 
 ```
-[barquito BITÁCORA ⚓ ¡al abordaje!  deepseek-v4.1-flash-free] │ TRIPULACIÓN · 7 AGENTES  (◉ ◉ ◉ ◉ ◉ ◉ ◉ nombres) │ PLAN GO   sin actividad local hoy ⚓
-                                                                                                                    ┌ 5 h: 10% ▬▬▬▬  ┐
-                                                                                                                    ├ Sem: 27% ▬▬▬▬▬ ┤
-                                                                                                                    └ Mes: 72% ▬▬▬▬▬ ┘ ⇄
+[barquito•] │ (◉ ◉ ○ ○ ○ ○ ○) │ 5h ▬▬ 5.0% · Sem ▬▬▬ 30% · Mes ▬▬▬▬ 74% │ ⇄
+  ▲ punto verde/ámbar   activo = aro verde + punto · reposo = aro gris + opacidad 0.55
 ```
 
 ![Vista del widget](preview.png)
@@ -105,12 +108,12 @@ powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File overlay.ps1 -Demo
 
 | Acción | Qué hace |
 |---|---|
-| Arrastrar | Mueve el widget en ambas vistas; la posición se recuerda **por vista** (`cardLeft/cardTop`, `barLeft/barTop`) y al arrancar se reacomoda si quedó fuera del área de trabajo (p. ej. barra de tareas o escalado 125/150 %). Arrastrar la Barra la pasa a posición manual (`barAnchor=false`) |
+| Arrastrar | Mueve la Tarjeta libremente (posición `cardLeft/cardTop`). En la Barra anclada (`barAnchor=true`) se arrastra **sólo en horizontal** y se recuerda `barLeft`; el vertical queda fijo en la franja de la barra de tareas. Destildando `Anclar sobre la barra de tareas` pasa a posición manual libre (`barAnchor=false`, `barLeft/barTop` clampeados al WorkArea). Al arrancar se reacomoda si quedó fuera del área de trabajo (p. ej. barra de tareas o escalado 125/150 %) |
 | Doble clic | Colapsa / expande la Tarjeta (nunca se pierde). En la Barra no hace nada |
 | Clic derecho | Menú: `Siempre visible`, `Vista ▸ Tarjeta \| Barra` (tilde en la activa), `Anclar sobre la barra de tareas` (sólo en Barra), `Colapsar / expandir` (deshabilitado en Barra), `Ocultar a la bandeja`, `Copiar resumen`, `Salir` |
 | Botón ⇄ (extremo derecho de la franja en Tarjeta y de la Barra) | Control visible para cambiar de vista al instante (`Cambiar a vista barra` en Tarjeta / `Cambiar a vista tarjeta` en Barra); persiste `view` en `overlay.settings.json`. No inicia el arrastre |
 | Icono en la bandeja | Doble clic muestra/oculta; menú con las mismas opciones |
-| Hover | Tooltip con el desglose de la sesión; en Sesión, Hoy y PLAN GO el tooltip explica de dónde sale cada dato. En cada columna de la tripulación: `Nombre · Rol — activo (trabajando hace X)` o `— en reposo · Última actividad: …`. En `7 agentes`: la tripulación fija (y otros perfiles activos, si los hay) |
+| Hover | Tooltip con el desglose de la sesión; en Sesión, Hoy y PLAN GO el tooltip explica de dónde sale cada dato. En cada columna/avatar de la tripulación: `Nombre · Rol — activo (trabajando hace X)` o `— en reposo · Última actividad: …`. En `7 agentes`: la tripulación fija (y otros perfiles activos, si los hay). En la Barra compacta: el barquito lleva `Modelo`, `Estado`, `Sesión`, `Hoy` y `Hermes hoy`; cada avatar su nombre/rol/estado; PLAN GO sus `%` con resets, `Trabajó durante X` y pasos/caché |
 
 Si lo ocultaste (menú → "Ocultar a la bandeja"), volvé a mostrarlo con doble clic
 en el icono de la bandeja del sistema o abriendo `start-overlay.vbs`: el lanzador
@@ -204,59 +207,86 @@ posición guardada quedó fuera (barra de tareas, otro monitor).
   `sin datos de hoy` / `sin actividad local hoy`), y rosa de los vientos
   vectorial a la derecha.
 
-### Vista Barra (horizontal, 1200 × 176 DIP, spec v4h)
+### Vista Barra (compacta, EN la barra de tareas de Windows, 560 × ~44 DIP, spec v4c)
 
 Segunda vista del mismo widget (`overlay.settings.json` → `"view": "bar"`).
-Ventana fija **1200 × 176 DIP** (`SizeToContent=Manual`), glass azul/petróleo
-(`LinearGradientBrush` 90° `#1B2C3F` → `#151F2C` 55 % → `#0E1823`), radio **26**,
-borde acero `#738799` de 1 DIP, sombra `DropShadow 30/0/0.55`. Entra en
-1920 × 1080 a 100/125/150 %; los bloques miden **320 / 552 / 324** con divisores
-`#44586C` de 1×96:
+Conserva la estética v4h (glass azul/petróleo `LinearGradientBrush` 90°
+`#1B2C3F` → `#151F2C` 55 % → `#0E1823`, borde acero `#738799` de 1 DIP, acentos
+oro/teal/verde/ámbar, barquito real y avatares reales) pero es **compacta y vive
+DENTRO de la barra de tareas**, apoyada sobre ella (Topmost por encima), en el
+**hueco libre a la izquierda de la bandeja**:
 
-- **Bloque 1 (320)**: `BarEmblem` = `assets\barquito@2x.png` 62×62 (sombra
-  `8/1/0.45`) + `BITÁCORA` 19 Bold `#EBD5A4` + **pill de estado** 28 px radio 14
-  (`¡al abordaje!` con ancla 13 y glow `#E8B44A` 8/0.30, `en guardia` con punto
-  verde, `límite` `#C96A64` y `sin conexión` `#6B7A89` con punto coral; los
-  bordes de la Barra usan la paleta v4h) y debajo `BarModel` 11.5 `#AEBDCB`
-  (sin prefijo del proveedor, `MaxWidth=212`, `…`; tooltip `Modelo: opencode/<completo>`).
-  Tooltip del bloque: `Sesión`, `Hoy` y `Hermes hoy`.
-- **Bloque 2 (552)**: título centrado `TRIPULACIÓN · 7 AGENTES` 13 Bold `#E8B44A`;
-  **tira fija de 7 columnas de 76 DIP** en orden Luffy, Zoro, Nami, Usopp, Franky,
-  Chopper, Robin: imagen 64 (`avatars\<slug>.png` 128×128, `HighQuality`), aro 66
-  de 2.5 DIP; **activo** = aro `#3BD98B` + glow 12/0.65 + punto 12 `#3BD98B`
-  (borde `#121C27` 2.2) abajo-derecha, sin globito, nombre 12.5 SemiBold
-  `#F3F6FA`; **reposo** = aro `#76889A` + globito 25 `#17222F` (borde
-  `#76889A` 1.2) con `z²` 10.5 Bold `#C8D3E0` arriba-derecha, nombre `#B6C4D2`.
-  Lógica de activos = la de siempre (≤5 s, solo los 7, sin falsos activos);
-  0 activos = los 7 con `z²` y pill `en guardia`. Tooltip por celda
-  (`Nombre · Rol — activo/en reposo…`) y de la tira (`Get-CrewCountTip`).
-- **Bloque 3 (324)**: cabecera `PLAN GO` 13 Bold `#E8B44A` + a la derecha el
-  estado local (`sin actividad local hoy` / `N pasos · caché X` sin ` hoy ·` /
-  `sin datos de hoy` / error de Plan Go en `#F5B544`; `MaxWidth=168`, `…`,
-  tooltip con `TodayNote` completo) y ancla dorada 12. Debajo **3 filas pill de
-  256 × 30** (radio 15): `5 h:` **teal** (`#0C1E26`/`#42838A`/`#5CE6DA`/`#2DBCB1`),
-  `Sem:` **verde** (`#0B1E1A`/`#42836A`/`#5AE39A`/`#24C371`), `Mes:` **ámbar**
-  (`#211B0F`/`#9C7A35`/`#F6B93F`/`#ECA92A`), con `%` 12 Bold, riel `#374E63`
-  155×7 (radio 3.5) y relleno `max(2, round(155 × min(pct,100)/100, 1))` (0 si
-  pct ≤ 0). Override: **70–89,9** → fondo `#211B0F`, borde `#E8B44A` + glow
-  `#ECA92A` 10/0.35 y `%` `#F5B544` (p. ej. `Mes` 72–77 %); **≥ 90** → fondo
-  `#241212`, borde `#C2635C`, `%` `#FF7B7B`, relleno `#FF6B6B`; sin dato → fila
-  neutral `#0E1A25`/`#4E6379`, `—` y sin relleno. Tooltip de filas y título con
-  fuente, los 3 `%` + resets (`reinicia 02:53` / día / `30/12`), error de Plan
-  Go y `Trabajó durante X` si hay lease vigente (nada de eso se muestra en la barra).
-- **Botón ⇄** 32 × 32 radio 8 al extremo derecho (x 1155, y 72): icono `#E3BC6B`
-  20 DIP, hover fondo `#5E7690` + icono `#F2E0B6`, foco borde `#EBD5A4` 2 DIP,
-  tooltip `Cambiar a vista tarjeta`; no inicia el arrastre. Alterna vía `Set-View`.
+- **Medidas**: ancho fijo **560 DIP** (≤ 600, objetivo 560–600); alto =
+  **alto real de la barra de tareas − 4 DIP** (≈ 44 DIP con la barra de 48 de
+  Windows 11 al 100 %), acotado a 40–60 y centrada verticalmente en la franja.
+  Radio **11**, `SizeToContent=Manual`. En 1920 × 1080 al 100/125 % entra
+  completo (a 125 % son 700 × 55 px físicos, los mismos DIP).
+- **Detección de la barra de tareas** (monitor primario, sin APIs de Shell):
+  `SystemParameters.PrimaryScreenWidth/Height` y `WorkArea` (DIP). Se considera
+  barra inferior si `WorkArea` ocupa todo el ancho desde `Top≈0` y
+  `PrimaryScreenHeight − WorkArea.Bottom` está entre 12 y 160 DIP. Si la barra
+  de tareas está oculta (auto-ocultar), arriba o de costado, la Barra **flota
+  8 DIP arriba del WorkArea** (misma horizontal), como fallback.
+- **Posición**: `top = WorkArea.Bottom + (altoTaskbar − altoBarra)/2`;
+  `left = WorkArea.Right − 560 − margenBandeja`, con **`margenBandeja`**
+  configurable (default **240 DIP**, número finito 0–1200, normalizado; deja
+  libre el chevron/idioma/red/volumen/reloj de la bandeja). En una pantalla de
+  1920 al 100 % con barra de 48 DIP: ventana en **x 1120..1680, y 1034..1078**
+  (hueco entre el último icono anclado ~x 1065 y la bandeja ~x 1704).
+  `barAnchor=true` por defecto (ítem `Anclar sobre la barra de tareas`).
+- **Arrastre**: anclada se arrastra **sólo en horizontal**, se recuerda
+  `barLeft` y el vertical vuelve a la franja de la barra de tareas; destildar
+  `Anclar` la deja en posición manual libre (`barLeft/barTop` clampeados al
+  `WorkArea`). Doble clic no hace nada; `Colapsar / expandir` deshabilitado.
+- **Topmost y foco**: `Topmost` realzado con `SetWindowPos(HWND_TOPMOST,
+  SWP_NOACTIVATE|SWP_NOMOVE|SWP_NOSIZE)` **cada 2 s** (timer, sin spawn) y al
+  crear el HWND, para volver por encima de la barra de tareas si un clic sobre
+  ella o el menú Inicio la elevaron un instante. Sin robar foco: en vista Barra
+  se aplican **`WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW`** (se restauran al volver a
+  la Tarjeta) y `ShowActivated=false` al mostrarse en Barra. Rendimiento: sin
+  glow, halos ni animaciones en la Barra (sin `DropShadowEffect`/pulso); los
+  medidores y avatares se repintan sólo con los datos (≤5 s).
+- **Layout en una sola línea** (izq → der), divisores verticales finos 1×26
+  `#44586C` (~60 % del alto), paddings 12/10:
+  1. **Barquito** `assets\barquito@2x.png` **30×30** con **punto de estado** 9
+     DIP abajo-derecha (borde `#0E1823`): verde `#3BD98B` (`en guardia`), ámbar
+     `#F5B544` (`¡al abordaje!`), coral `#FF6B6B` (`límite`) o gris azulado
+     `#8B9BAC` (`sin conexión`; el barquito además baja a opacidad 0.55). Sin
+     texto `BITÁCORA` ni pill visible. Tooltip del barquito: `Modelo`,
+     `Estado`, `Sesión`, `Hoy` y `Hermes hoy`.
+  2. **Tripulación**: 7 avatares en fila (celdas de 32×32, gap 4; imagen
+     `avatars\<slug>.png` a **30 DIP** `HighQuality`), sin nombres visibles.
+     **Activo** = aro verde `#3BD98B` de 2 DIP + punto verde de 8 DIP
+     abajo-derecha (sin halo). **Reposo** = aro gris `#76889A` de 2 DIP +
+     avatar a **opacidad 0.55**. El globito `z²` de 12 DIP se probó y no se lee
+     a 30 DIP, por eso se eligió la variante de opacidad (spec v4c). Misma
+     lógica de activos (≤5 s, sólo los 7, sin falsos activos; 0 activos = los 7
+     atenuados con aro gris). Tooltip por avatar: `Nombre · Rol — activo
+     (trabajando hace X)` / `— en reposo · Última actividad: …`.
+  3. **PLAN GO compacto**: 3 mini-filas apiladas de 13.5 DIP: label
+     `5h`/`Sem`/`Mes` 9.5 `#E3EBF3` (24 DIP), riel **90×4** radio 2 `#374E63`
+     con relleno proporcional `max(2, round(90 × min(pct,100)/100, 1))` (0 si
+     pct ≤ 0) y `%` **10 Bold** a la derecha (38 DIP). Colores: `5h` teal
+     (`#5CE6DA`/`#2DBCB1`), `Sem` verde (`#5AE39A`/`#24C371`), `Mes` ámbar
+     (`#F6B93F`/`#ECA92A`); override **70–89,9** → `%` `#F5B544` + relleno
+     `#ECA92A`; **≥90** → `%` `#FF7B7B` + relleno `#FF6B6B`; sin dato → `—`
+     `#F3F6FA` y sin relleno. `PLAN GO` no es texto visible: tooltip sobre las
+     filas con fuente, los 3 `%` + resets (`reinicia 02:53` / día / `30/12`),
+     error de Plan Go, `Trabajó durante X` y los pasos/caché de hoy.
+  4. **Botón ⇄** 20 × 20 radio 5 al extremo derecho (margen derecho 10): icono
+     `#E3BC6B` 14 DIP, hover fondo `#5E7690` + icono `#F2E0B6`, foco borde
+     `#EBD5A4` 2 DIP, tooltip `Cambiar a vista tarjeta`; no inicia el arrastre.
+     Alterna vía `Set-View`.
 - Mismos datos que la Tarjeta y `-Demo` (Sesión/Hoy en tooltips, PLAN GO,
   Hermes hoy, activos ≤ 5 s, 7 fijos, estado global). Sin costo estimado, sin
-  `OpenCode` como título, sin emoji (anclas y ⇄ son `Path`/`Ellipse`).
+  `OpenCode` como título, sin emoji (anclas, punto y ⇄ son `Path`/`Ellipse`).
 
 ### Botón/menú de cambio de vista y settings
 
 `overlay.settings.json` guarda `"view": "card" | "bar"` (default `"card"`). El
 botón **⇄** visible en ambas vistas y el menú contextual `Vista ▸ Tarjeta |
 Barra` (tilde en la activa) llaman a la misma rutina `Set-View`: cambia el
-contenido y el tamaño al instante (Tarjeta `460 × alto`, Barra `1200 × 176`), aplica
+contenido y el tamaño al instante (Tarjeta `460 × alto`, Barra `560 × ~44`), aplica
 la posición de la vista destino y guarda `view` en el momento (no al cerrar);
 no recarga el timer ni los datos y `-Demo` sigue. El botón ⇄ no inicia el
 arrastre.
@@ -267,28 +297,44 @@ arrastre.
   "topmost": true, "collapsed": false, "opacity": 0.97,
   "view": "card",                // "card" | "bar"
   "cardLeft": 14, "cardTop": 513,
-  "barLeft": null, "barTop": null,
-  "barAnchor": true              // "Anclar sobre la barra de tareas"
+  "barLeft": null, "barTop": null,  // Barra: horizontal recordado (barLeft); barTop sólo si barAnchor=false
+  "barAnchor": true,             // "Anclar sobre la barra de tareas"
+  "margenBandeja": 240           // DIP libres a la derecha de la Barra anclada (default 240, 0..1200)
 }
 ```
 
+- **Settings robustos**: al cargar se normalizan tipos: `left/top`,
+  `cardLeft/cardTop`, `barLeft/barTop`, `opacity` y `margenBandeja` deben ser
+  números finitos (InvariantCulture; cualquier otro tipo/valor cae a su
+  default; `margenBandeja` default 240, rango 0..1200); `topmost`, `collapsed` y
+  `barAnchor` no booleanos caen a true/false/true; `view` distinto de `bar` cae
+  a `card`. JSON inválido no rompe el arranque (se usan los defaults).
 - **Posición por vista**: `cardLeft/cardTop` y `barLeft/barTop` se recuerdan por
   separado; al cambiar de vista cada una vuelve a su posición (clampeada al área
   de trabajo si quedó fuera). Migración: si `cardLeft/cardTop` no existen y hay
   `left/top`, se usan esos; al guardar se escriben siempre `left/top` = Tarjeta.
+  **Migración v4c**: si el archivo no trae `margenBandeja` (settings de la
+  Barra grande 1200×176), se descartan `barLeft/barTop` viejos y la Barra
+  vuelve a anclarse al hueco por defecto (`WorkArea.Right − 560 − margenBandeja`).
 - **Anclar sobre la barra de tareas** (ítem del menú, checkable, habilitado sólo
-  en vista Barra): con `barAnchor=true` la Barra se centra horizontalmente y
-  queda a 8 DIP del borde del `WorkArea` (arriba si la barra de tareas está
-  arriba; si no, 8 DIP arriba del borde inferior), calculado con
-  `SystemParameters.WorkArea` (DIP del monitor primario, sin APIs de Shell).
-  Arrastrar la Barra o destildar el ítem pasa a posición manual
-  (`barAnchor=false`); destildar congela la posición actual. En la Barra,
-  `Colapsar / expandir` queda deshabilitado y el doble clic no hace nada;
-  `collapsed` se ignora en la Barra y se respeta al volver a la Tarjeta. Entra
-  en 1920 × 1080 al 100/125/150 % (a 150 % usa ~64 % del ancho lógico).
+  en vista Barra): con `barAnchor=true` la Barra se ubica dentro de la franja de
+  la barra de tareas (centrada verticalmente, en el hueco a la izquierda de la
+  bandeja: `WorkArea.Right − 560 − margenBandeja`, o `barLeft` si se arrastró);
+  el arrastre sólo cambia el horizontal y no desancla. Destildar congela la
+  posición actual como manual (`barAnchor=false`) y permite moverla libremente
+  (clampeada al WorkArea). Si la barra de tareas está oculta/arriba/de costado,
+  la Barra flota 8 DIP arriba del WorkArea. En la Barra, `Colapsar / expandir`
+  queda deshabilitado y el doble clic no hace nada; `collapsed` se ignora en la
+  Barra y se respeta al volver a la Tarjeta.
+- **Topmost**: en vista Barra se reafirma `HWND_TOPMOST` cada 2 s sin activar;
+  al hacer clic en la barra de tareas o abrir el menú Inicio el shell puede
+  taparla un instante (la barra de tareas activa y el menú Inicio son UI del
+  sistema por encima de todo), y en ≤ ~2 s vuelve a quedar arriba al cerrar el
+  menú o al volver el foco a una app.
 - **Copiar resumen** incluye los `%` de PLAN GO (`Go 5h: …  Semana: …  Mes: …`),
   también desde la Barra. Los tooltips de la Barra cubren los datos que no
-  entran (`Sesión`/`Hoy`, resets, `Trabajó durante`, detalle por avatar).
+  entran (`Modelo`/`Estado`/`Sesión`/`Hoy`/`Hermes hoy` en el barquito, detalle
+  por avatar, resets/`Trabajó durante`/pasos y caché en PLAN GO).
 
 ### Avatares (`avatars/`)
 
@@ -300,7 +346,8 @@ arrastre.
 - El repo guarda las miniaturas en `avatars\<slug>.png` (12 archivos: 11 perfiles
   + `generico.png`, ~291 KB en total), **relativas a `overlay.ps1`**: el widget no
   lee `%LOCALAPPDATA%` ni internet en tiempo de ejecución. La Barra las dibuja a
-  64 px (`HighQuality`; 2× para 125/150 %) y la Tarjeta a 34 px.
+  30 px en la Barra compacta (`HighQuality`; celdas de 32 con aro de 32) y la
+  Tarjeta a 34 px.
 - `generico.png` es el fallback para un slug desconocido o si faltara el archivo
   de un perfil: la columna nunca queda vacía ni con la imagen rota.
 - Tooltip de cada columna: `Luffy · Capitán — activo (trabajando hace 1m 13s)` /
@@ -480,13 +527,13 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File autostart.ps1 -Remove
 | Archivo | Para qué |
 |---|---|
 | `overlay.ps1` | La app |
-| `assets\` | Emblema: sticker real de Chaco (Going Merry) con transparencia real y borde die-cut blanco, sin metadata: `barquito.png` 128×128 RGBA (Tarjeta 44×44) y `barquito@2x.png` 256×256 RGBA (Barra 62×62); los carga `overlay.ps1` como `BitmapImage` congelado desde `$PSScriptRoot` (~121 KB) |
+| `assets\` | Emblema: sticker real de Chaco (Going Merry) con transparencia real y borde die-cut blanco, sin metadata: `barquito.png` 128×128 RGBA (Tarjeta 44×44) y `barquito@2x.png` 256×256 RGBA (Barra compacta 30×30); los carga `overlay.ps1` como `BitmapImage` congelado desde `$PSScriptRoot` (~121 KB) |
 | `avatars\` | Miniaturas circulares 128×128 (PNG RGBA, sin aro horneado) de los avatares reales de los perfiles Hermes + `generico.png` de fallback; las carga `overlay.ps1` desde su carpeta (~291 KB) |
 | `hermes-spend.py` | Helper read-only (Python stdlib) del gasto de Hermes de hoy y perfiles activos; lo invoca `overlay.ps1` cada ~60 s y, en `--crew-activity`, valida nombres/leases/último estado de turno |
 | `start-overlay.vbs` | Lanzador sin consola (muestra/expande si ya corre) |
 | `watch-opencode.vbs` | Lanzador en modo vigilante (aparece con OpenCode) |
 | `autostart.ps1` | Alta/baja del inicio automático |
-| `overlay.settings.json` | Posición y preferencias por vista (se crea solo, ignorado por Git): `left`/`top` (alias de la Tarjeta), `topmost`, `collapsed`, `opacity`, `view` (`card` \| `bar`), `cardLeft`/`cardTop`, `barLeft`/`barTop`, `barAnchor` |
+| `overlay.settings.json` | Posición y preferencias por vista (se crea solo, ignorado por Git): `left`/`top` (alias de la Tarjeta), `topmost`, `collapsed`, `opacity`, `view` (`card` \| `bar`), `cardLeft`/`cardTop`, `barLeft`/`barTop`, `barAnchor`, `margenBandeja` (DIP libres a la derecha de la Barra anclada, default 240) |
 | `overlay.state.json` | Estado para depuración (se crea solo, ignorado por Git): los 26 campos de siempre + `view`, `workLegend` (`Trabajó durante…` vigente) y `workSince` (epoch del lease activo más antiguo o `null`) |
 
 ## Problemas comunes
@@ -505,6 +552,15 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File autostart.ps1 -Remove
   nunca se sugiere `/connect`. El resto del widget sigue funcionando.
 - **No aparece el icono de la bandeja**: ejecutá con `-NoTray` para descartar
   conflictos con el shell.
+- **La Barra tapa la bandeja o quiero correrla**: ajustá `margenBandeja`
+  (default 240 DIP) en `overlay.settings.json`, o arrastrá la Barra en
+  horizontal (se recuerda `barLeft`). Si la barra de tareas está oculta, arriba
+  o de costado, la Barra flota 8 DIP sobre el WorkArea (fallback).
+- **Un clic en la barra de tareas o abrir el menú Inicio tapa la Barra un
+  instante**: la barra de tareas activa y el menú Inicio son UI del shell por
+  encima de las ventanas topmost. El widget reafirma `HWND_TOPMOST` cada 2 s
+  (`SWP_NOACTIVATE`) y la Barra vuelve arriba en ≤ ~2 s al cerrarse Inicio o al
+  volver el foco a una app.
 - **El badge del panel dice `Hermes hoy: sin datos`**: el helper no pudo
   correr. Mirá el tooltip de ese badge (dice el motivo: `sin python`, `falta
   hermes-spend.py`, `helper sin datos`…), que exista el Python de Hermes en

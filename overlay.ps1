@@ -8,9 +8,10 @@
     - medidores del plan Go (5 h / semana / mes) con % y próximo reset
       + leyenda "Trabajó durante X" (leases de turno de la tripulación)
     - TRIPULACIÓN: tira fija de 7 avatares (● Activo / zZ Zzz)
-    - dos vistas: Tarjeta 460 x ~517 (spec v3) y Barra horizontal 820 x 72 (spec v3h)
+    - dos vistas: Tarjeta 460 x ~517 (spec v3) y Barra horizontal 1200 x 176 (spec v4h)
     - botón ⇄ visible en ambas vistas (y menú Vista ▸ Tarjeta | Barra); persiste
       "view" y la posición por vista; la Barra se ancla a 8 DIP de la barra de tareas
+    - emblema = sticker real de Chaco (assets\barquito.png 44x44 en Tarjeta, @2x 62x62 en Barra)
 
   Sin dependencias: WPF sobre Windows PowerShell.
   Lanzar con start-overlay.vbs (sin consola) o:
@@ -259,6 +260,37 @@ function Fmt-Pct([double]$pct) {
   return [string]::Format($inv, '{0:N0}%', $pct)
 }
 function Brush([Windows.Media.Color]$c) { return [Windows.Media.SolidColorBrush]::new($c) }
+function HexColor([string]$h) {
+  $h = $h.TrimStart('#')
+  return [Windows.Media.Color]::FromRgb(
+    [Convert]::ToByte($h.Substring(0, 2), 16),
+    [Convert]::ToByte($h.Substring(2, 2), 16),
+    [Convert]::ToByte($h.Substring(4, 2), 16))
+}
+# Emblema (sticker real de Chaco, spec v4h §6.1): assets\barquito.png / barquito@2x.png desde $PSScriptRoot, congelado
+$script:AssetsDir = Join-Path $PSScriptRoot 'assets'
+$script:EmblemCache = @{}
+function Get-EmblemBitmap([string]$name) {
+  if ($script:EmblemCache.ContainsKey($name)) { return $script:EmblemCache[$name] }
+  $p = Join-Path $script:AssetsDir $name
+  $bmp = $null
+  if (Test-Path -LiteralPath $p) {
+    try {
+      $bmp = New-Object Windows.Media.Imaging.BitmapImage
+      $fs = [System.IO.File]::OpenRead($p)
+      try {
+        $bmp.BeginInit()
+        $bmp.CacheOption = [Windows.Media.Imaging.BitmapCacheOption]::OnLoad
+        $bmp.CreateOptions = [Windows.Media.Imaging.BitmapCreateOptions]::IgnoreColorProfile
+        $bmp.StreamSource = $fs
+        $bmp.EndInit()
+      } finally { $fs.Close() }
+      $bmp.Freeze()
+    } catch { $bmp = $null }
+  }
+  $script:EmblemCache[$name] = $bmp
+  return $bmp
+}
 
 # ---------------------------------------------------------------- XAML (spec v3 · tarjeta 460 DIP)
 $xaml = @'
@@ -306,20 +338,7 @@ $xaml = @'
             <ColumnDefinition Width="*"/>
             <ColumnDefinition Width="Auto"/>
           </Grid.ColumnDefinitions>
-          <Viewbox x:Name="Emblem" Width="44" Height="44" VerticalAlignment="Center">
-            <Canvas Width="44" Height="44">
-              <Path Data="M 3.6,40.5 C 6.6,38.8 9.6,38.8 12.6,40.5 C 15.6,42.2 18.6,42.2 21.6,40.5 C 24.6,38.8 27.6,38.8 30.6,40.5 C 33.6,42.2 36.6,42.2 39.6,40.5" Stroke="#5E7185" StrokeThickness="1.7" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
-              <Path Data="M 20.6,7.2 L 20.6,30.4" Stroke="#E8B44A" StrokeThickness="1.9" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-              <Path Data="M 21.4,6.3 L 29.6,8.3 L 21.4,10.3 Z" Fill="#E06A5A"/>
-              <Path Data="M 21.6,10.4 C 27.4,9.4 32.4,10.8 34.6,13.4 C 36.0,16.8 35.4,21.6 33.6,25.0 L 21.6,25.0 Z" Fill="#F3EAD3"/>
-              <Path Data="M 21.6,10.4 C 23.0,15.0 23.0,20.4 21.6,25.0 Z" Fill="#D6C9AE"/>
-              <Path Data="M 19.6,14.6 C 16.4,17.6 12.0,21.8 7.6,25.0 L 19.6,25.0 Z" Fill="#D6C9AE"/>
-              <Path Data="M 5.6,30.0 L 37.0,30.0 C 38.4,28.6 39.8,27.0 41.0,25.2 C 41.2,30.8 36.6,36.2 29.0,37.2 L 15.4,37.2 C 10.2,36.4 6.8,33.4 5.6,30.0 Z" Fill="#E8B44A"/>
-              <Ellipse Canvas.Left="17.4" Canvas.Top="31.9" Width="2.3" Height="2.3" Fill="#0F171F"/>
-              <Ellipse Canvas.Left="21.0" Canvas.Top="31.9" Width="2.3" Height="2.3" Fill="#0F171F"/>
-              <Ellipse Canvas.Left="24.6" Canvas.Top="31.9" Width="2.3" Height="2.3" Fill="#0F171F"/>
-            </Canvas>
-          </Viewbox>
+          <Image x:Name="Emblem" Width="44" Height="44" VerticalAlignment="Center" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"/>
           <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="10,0,10,0">
             <TextBlock x:Name="TitleText" Text="BITÁCORA" FontFamily="Segoe UI" FontSize="23" FontWeight="Bold" Foreground="#E8B44A" HorizontalAlignment="Left"/>
             <TextBlock x:Name="ModelText" Text="conectando…" FontFamily="Segoe UI" FontSize="13" Foreground="#AEBDCB" Margin="1,1,0,0" TextTrimming="CharacterEllipsis"/>
@@ -509,144 +528,157 @@ $xaml = @'
       </StackPanel>
     </StackPanel>
   </Border>
-  <Border x:Name="BarRoot" Width="820" Height="72" CornerRadius="20" Background="#0F171F" BorderBrush="#8A6E3C" BorderThickness="1" Visibility="Collapsed">
+  <Border x:Name="BarRoot" Width="1200" Height="176" CornerRadius="26" BorderBrush="#738799" BorderThickness="1" Visibility="Collapsed">
+    <Border.Background>
+      <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
+        <GradientStop Color="#1B2C3F" Offset="0"/>
+        <GradientStop Color="#151F2C" Offset="0.55"/>
+        <GradientStop Color="#0E1823" Offset="1"/>
+      </LinearGradientBrush>
+    </Border.Background>
     <Border.Effect>
-      <DropShadowEffect BlurRadius="26" ShadowDepth="0" Opacity="0.50" Color="#FF000000"/>
+      <DropShadowEffect BlurRadius="30" ShadowDepth="0" Opacity="0.55" Color="#FF000000"/>
     </Border.Effect>
     <Grid>
       <Grid.ColumnDefinitions>
-        <ColumnDefinition Width="218"/>
+        <ColumnDefinition Width="320"/>
         <ColumnDefinition Width="1"/>
-        <ColumnDefinition Width="154"/>
+        <ColumnDefinition Width="552"/>
         <ColumnDefinition Width="1"/>
-        <ColumnDefinition Width="106"/>
-        <ColumnDefinition Width="1"/>
-        <ColumnDefinition Width="*"/>
+        <ColumnDefinition Width="324"/>
       </Grid.ColumnDefinitions>
-      <Grid x:Name="BarBrand" Grid.Column="0" Margin="10,0,6,0" Background="Transparent">
+      <Grid x:Name="BarBrand" Grid.Column="0" Margin="14,0,8,0" Background="Transparent">
         <Grid.ColumnDefinitions>
-          <ColumnDefinition Width="Auto"/>
-          <ColumnDefinition Width="Auto"/>
+          <ColumnDefinition Width="62"/>
           <ColumnDefinition Width="*"/>
         </Grid.ColumnDefinitions>
-        <Viewbox Width="28" Height="28" VerticalAlignment="Center">
-          <Canvas Width="44" Height="44">
-            <Path Data="M 3.6,40.5 C 6.6,38.8 9.6,38.8 12.6,40.5 C 15.6,42.2 18.6,42.2 21.6,40.5 C 24.6,38.8 27.6,38.8 30.6,40.5 C 33.6,42.2 36.6,42.2 39.6,40.5" Stroke="#5E7185" StrokeThickness="1.7" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
-            <Path Data="M 20.6,7.2 L 20.6,30.4" Stroke="#E8B44A" StrokeThickness="1.9" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-            <Path Data="M 21.4,6.3 L 29.6,8.3 L 21.4,10.3 Z" Fill="#E06A5A"/>
-            <Path Data="M 21.6,10.4 C 27.4,9.4 32.4,10.8 34.6,13.4 C 36.0,16.8 35.4,21.6 33.6,25.0 L 21.6,25.0 Z" Fill="#F3EAD3"/>
-            <Path Data="M 21.6,10.4 C 23.0,15.0 23.0,20.4 21.6,25.0 Z" Fill="#D6C9AE"/>
-            <Path Data="M 19.6,14.6 C 16.4,17.6 12.0,21.8 7.6,25.0 L 19.6,25.0 Z" Fill="#D6C9AE"/>
-            <Path Data="M 5.6,30.0 L 37.0,30.0 C 38.4,28.6 39.8,27.0 41.0,25.2 C 41.2,30.8 36.6,36.2 29.0,37.2 L 15.4,37.2 C 10.2,36.4 6.8,33.4 5.6,30.0 Z" Fill="#E8B44A"/>
-            <Ellipse Canvas.Left="17.4" Canvas.Top="31.9" Width="2.3" Height="2.3" Fill="#0F171F"/>
-            <Ellipse Canvas.Left="21.0" Canvas.Top="31.9" Width="2.3" Height="2.3" Fill="#0F171F"/>
-            <Ellipse Canvas.Left="24.6" Canvas.Top="31.9" Width="2.3" Height="2.3" Fill="#0F171F"/>
-          </Canvas>
-        </Viewbox>
-        <TextBlock x:Name="BarTitle" Grid.Column="1" Text="BITÁCORA" FontFamily="Segoe UI" FontSize="13" FontWeight="Bold" Foreground="#E8B44A" VerticalAlignment="Center" Margin="5,0,0,0"/>
-        <Border x:Name="BarStatusPill" Grid.Column="2" CornerRadius="14" Height="28" Background="#18212A" BorderBrush="#5C6B7A" BorderThickness="1" VerticalAlignment="Center" HorizontalAlignment="Left" Margin="5,0,0,0" Padding="8,0,9,0">
-          <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-            <Viewbox x:Name="BarStatusAnchorBox" Width="13" Height="13" VerticalAlignment="Center" Visibility="Collapsed">
-              <Canvas Width="16" Height="16">
-                <Ellipse Canvas.Left="5.9" Canvas.Top="1.1" Width="4.2" Height="4.2" Stroke="#F7E3B0" StrokeThickness="1.4"/>
-                <Path Data="M 8,5.2 L 8,13.6" Stroke="#F7E3B0" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-                <Path Data="M 4.6,6.5 L 11.4,6.5" Stroke="#F7E3B0" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-                <Path Data="M 2.5,10.3 C 2.9,12.8 5.1,14.5 8,14.5 C 10.9,14.5 13.1,12.8 13.5,10.3" Stroke="#F7E3B0" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-                <Path Data="M 2.5,10.3 L 1.2,9.4 M 13.5,10.3 L 14.8,9.4" Stroke="#F7E3B0" StrokeThickness="1.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-              </Canvas>
-            </Viewbox>
-            <Ellipse x:Name="BarStatusDot" Width="6" Height="6" Fill="#3BD98B" VerticalAlignment="Center" Margin="0,0,4,0"/>
-            <TextBlock x:Name="BarStatusText" Text="—" FontFamily="Segoe UI" FontSize="10.5" FontWeight="SemiBold" Foreground="#F0F4F8" VerticalAlignment="Center"/>
+        <Image x:Name="BarEmblem" Grid.Column="0" Width="62" Height="62" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" VerticalAlignment="Center">
+          <Image.Effect>
+            <DropShadowEffect BlurRadius="8" ShadowDepth="1" Direction="270" Opacity="0.45" Color="#FF000000"/>
+          </Image.Effect>
+        </Image>
+        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="12,0,0,0">
+          <StackPanel Orientation="Horizontal">
+            <TextBlock x:Name="BarTitle" Text="BITÁCORA" FontSize="19" FontWeight="Bold" Foreground="#EBD5A4" VerticalAlignment="Center"/>
+            <Border x:Name="BarStatusPill" Height="28" CornerRadius="14" Background="#18212A" BorderBrush="#70808F" BorderThickness="1" VerticalAlignment="Center" HorizontalAlignment="Left" Margin="9,0,0,0" Padding="8,0,9,0">
+              <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Viewbox x:Name="BarStatusAnchorBox" Width="13" Height="13" VerticalAlignment="Center" Visibility="Collapsed">
+                  <Canvas Width="16" Height="16">
+                    <Ellipse Canvas.Left="5.9" Canvas.Top="1.1" Width="4.2" Height="4.2" Stroke="#F7E3B0" StrokeThickness="1.4"/>
+                    <Path Data="M 8,5.2 L 8,13.6" Stroke="#F7E3B0" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+                    <Path Data="M 4.6,6.5 L 11.4,6.5" Stroke="#F7E3B0" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+                    <Path Data="M 2.5,10.3 C 2.9,12.8 5.1,14.5 8,14.5 C 10.9,14.5 13.1,12.8 13.5,10.3" Stroke="#F7E3B0" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+                    <Path Data="M 2.5,10.3 L 1.2,9.4 M 13.5,10.3 L 14.8,9.4" Stroke="#F7E3B0" StrokeThickness="1.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+                  </Canvas>
+                </Viewbox>
+                <Ellipse x:Name="BarStatusDot" Width="6" Height="6" Fill="#3BD98B" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                <TextBlock x:Name="BarStatusText" Text="—" FontFamily="Segoe UI" FontSize="10.5" FontWeight="SemiBold" Foreground="#F0F4F8" VerticalAlignment="Center"/>
+              </StackPanel>
+            </Border>
           </StackPanel>
-        </Border>
-      </Grid>
-      <Border Grid.Column="1" Width="1" Height="40" Background="#2B3947" VerticalAlignment="Center"/>
-      <Border Grid.Column="2" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="6,0,0,0" Height="28" CornerRadius="14" Background="#141D26" BorderBrush="#6E5B37" BorderThickness="1" Padding="7,0,8,0">
-        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-          <Viewbox Width="13" Height="13" VerticalAlignment="Center">
-            <Canvas Width="16" Height="16">
-              <Path Data="M 1.6,8.9 C 1.6,6.2 4.1,4.4 7.2,4.4 C 10.4,4.4 12.7,6.0 13.2,8.3 L 15.2,6.4 C 15.6,7.6 15.4,9.0 14.5,10.0 C 14.1,10.5 13.5,10.7 12.9,10.5 C 12.1,11.8 10.2,12.6 7.8,12.6 L 6.2,12.6 C 3.4,12.6 1.6,11.2 1.6,8.9 Z" Fill="#E8B44A"/>
-              <Ellipse Canvas.Left="4.4" Canvas.Top="7.6" Width="1.5" Height="1.5" Fill="#0F171F"/>
-              <Path Data="M 5.2,3.4 C 5.4,2.3 6.2,1.7 7.2,1.6 M 8.6,3.2 C 9.0,2.4 9.8,2.0 10.6,2.1" Stroke="#E8B44A" StrokeThickness="1.1" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-            </Canvas>
-          </Viewbox>
-          <TextBlock x:Name="BarModel" Text="conectando…" FontFamily="Segoe UI" FontSize="10" Foreground="#AEBDCB" VerticalAlignment="Center" Margin="4,0,0,0" Width="110" TextTrimming="CharacterEllipsis"/>
+          <TextBlock x:Name="BarModel" Text="conectando…" FontFamily="Segoe UI" FontSize="11.5" Foreground="#AEBDCB" Margin="0,2,0,0" MaxWidth="212" HorizontalAlignment="Left" TextTrimming="CharacterEllipsis"/>
         </StackPanel>
-      </Border>
-      <Border Grid.Column="3" Width="1" Height="40" Background="#2B3947" VerticalAlignment="Center"/>
-      <StackPanel x:Name="BarPlan" Grid.Column="4" Margin="8,0,8,0" VerticalAlignment="Center">
-        <TextBlock Text="PLAN GO" FontFamily="Segoe UI" FontSize="10" FontWeight="Bold" Foreground="#E8B44A"/>
-        <Grid Margin="0,2,0,0">
+      </Grid>
+      <Border Grid.Column="1" Width="1" Height="96" Background="#44586C" VerticalAlignment="Center"/>
+      <StackPanel Grid.Column="2" VerticalAlignment="Center">
+        <TextBlock x:Name="BarCrewTitle" Text="TRIPULACIÓN · 7 AGENTES" FontFamily="Segoe UI" FontSize="13" FontWeight="Bold" Foreground="#E8B44A" HorizontalAlignment="Center" Margin="0,0,0,5"/>
+        <Grid x:Name="BarCrewGrid" Width="532" HorizontalAlignment="Center">
           <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="22"/><ColumnDefinition Width="24"/><ColumnDefinition Width="3"/><ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="76"/>
+            <ColumnDefinition Width="76"/>
+            <ColumnDefinition Width="76"/>
+            <ColumnDefinition Width="76"/>
+            <ColumnDefinition Width="76"/>
+            <ColumnDefinition Width="76"/>
+            <ColumnDefinition Width="76"/>
           </Grid.ColumnDefinitions>
-          <TextBlock Text="5 h:" FontFamily="Segoe UI" FontSize="10" Foreground="#F3F6FA" VerticalAlignment="Center"/>
-          <TextBlock x:Name="BarPctRolling" Grid.Column="1" Text="—" FontFamily="Segoe UI" FontSize="10" FontWeight="Bold" Foreground="#56E4A6" VerticalAlignment="Center" TextAlignment="Right"/>
-          <Border Grid.Column="3" Height="4" CornerRadius="2" Background="#263441" VerticalAlignment="Center">
-            <Border x:Name="BarFillRolling" Width="0" Height="4" CornerRadius="2" HorizontalAlignment="Left" Background="#3BD98B"/>
-          </Border>
-        </Grid>
-        <Grid Margin="0,1.5,0,0">
-          <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="22"/><ColumnDefinition Width="24"/><ColumnDefinition Width="3"/><ColumnDefinition Width="*"/>
-          </Grid.ColumnDefinitions>
-          <TextBlock Text="Sem:" FontFamily="Segoe UI" FontSize="10" Foreground="#F3F6FA" VerticalAlignment="Center"/>
-          <TextBlock x:Name="BarPctWeekly" Grid.Column="1" Text="—" FontFamily="Segoe UI" FontSize="10" FontWeight="Bold" Foreground="#56E4A6" VerticalAlignment="Center" TextAlignment="Right"/>
-          <Border Grid.Column="3" Height="4" CornerRadius="2" Background="#263441" VerticalAlignment="Center">
-            <Border x:Name="BarFillWeekly" Width="0" Height="4" CornerRadius="2" HorizontalAlignment="Left" Background="#3BD98B"/>
-          </Border>
-        </Grid>
-        <Grid Margin="0,1.5,0,0">
-          <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="22"/><ColumnDefinition Width="24"/><ColumnDefinition Width="3"/><ColumnDefinition Width="*"/>
-          </Grid.ColumnDefinitions>
-          <TextBlock Text="Mes:" FontFamily="Segoe UI" FontSize="10" Foreground="#F3F6FA" VerticalAlignment="Center"/>
-          <TextBlock x:Name="BarPctMonthly" Grid.Column="1" Text="—" FontFamily="Segoe UI" FontSize="10" FontWeight="Bold" Foreground="#56E4A6" VerticalAlignment="Center" TextAlignment="Right"/>
-          <Border Grid.Column="3" Height="4" CornerRadius="2" Background="#263441" VerticalAlignment="Center">
-            <Border x:Name="BarFillMonthly" Width="0" Height="4" CornerRadius="2" HorizontalAlignment="Left" Background="#3BD98B"/>
-          </Border>
+          <Grid.RowDefinitions>
+            <RowDefinition Height="68"/>
+            <RowDefinition Height="Auto"/>
+          </Grid.RowDefinitions>
         </Grid>
       </StackPanel>
-      <Border Grid.Column="5" Width="1" Height="40" Background="#2B3947" VerticalAlignment="Center"/>
-      <Grid Grid.Column="6">
-        <StackPanel Margin="7,0,0,0" VerticalAlignment="Center" HorizontalAlignment="Left">
-          <Grid Width="294">
-            <TextBlock x:Name="BarCrewTitle" Text="TRIPULACIÓN" FontFamily="Segoe UI" FontSize="10" FontWeight="Bold" Foreground="#E8B44A" VerticalAlignment="Center"/>
-            <StackPanel x:Name="BarCounterPanel" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Background="Transparent">
-              <TextBlock x:Name="BarCounter" Text=" " FontFamily="Segoe UI" FontSize="10" Foreground="#AEBDCB" VerticalAlignment="Center"/>
-              <Viewbox Width="11" Height="11" VerticalAlignment="Center" Margin="4,0,0,0">
+      <Border Grid.Column="3" Width="1" Height="96" Background="#44586C" VerticalAlignment="Center"/>
+      <Grid x:Name="BarPlan" Grid.Column="4" Margin="14,0,12,0" Background="Transparent">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*"/>
+          <ColumnDefinition Width="10"/>
+          <ColumnDefinition Width="32"/>
+        </Grid.ColumnDefinitions>
+        <StackPanel Grid.Column="0" VerticalAlignment="Center">
+          <Grid>
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="Auto"/>
+              <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <TextBlock x:Name="BarPlanTitle" Text="PLAN GO" FontFamily="Segoe UI" FontSize="13" FontWeight="Bold" Foreground="#E8B44A" VerticalAlignment="Center"/>
+            <StackPanel x:Name="BarCounterPanel" Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Background="Transparent">
+              <TextBlock x:Name="BarCounter" Text=" " FontFamily="Segoe UI" FontSize="11" Foreground="#AEBDCB" VerticalAlignment="Center" MaxWidth="168" TextTrimming="CharacterEllipsis"/>
+              <Viewbox Width="12" Height="12" VerticalAlignment="Center" Margin="4,0,0,0">
                 <Canvas Width="16" Height="16">
-                  <Ellipse Canvas.Left="5.9" Canvas.Top="1.1" Width="4.2" Height="4.2" Stroke="#B9A16B" StrokeThickness="1.4"/>
-                  <Path Data="M 8,5.2 L 8,13.6" Stroke="#B9A16B" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-                  <Path Data="M 4.6,6.5 L 11.4,6.5" Stroke="#B9A16B" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-                  <Path Data="M 2.5,10.3 C 2.9,12.8 5.1,14.5 8,14.5 C 10.9,14.5 13.1,12.8 13.5,10.3" Stroke="#B9A16B" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-                  <Path Data="M 2.5,10.3 L 1.2,9.4 M 13.5,10.3 L 14.8,9.4" Stroke="#B9A16B" StrokeThickness="1.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                  <Ellipse Canvas.Left="5.9" Canvas.Top="1.1" Width="4.2" Height="4.2" Stroke="#E3BC6B" StrokeThickness="1.4"/>
+                  <Path Data="M 8,5.2 L 8,13.6" Stroke="#E3BC6B" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+                  <Path Data="M 4.6,6.5 L 11.4,6.5" Stroke="#E3BC6B" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+                  <Path Data="M 2.5,10.3 C 2.9,12.8 5.1,14.5 8,14.5 C 10.9,14.5 13.1,12.8 13.5,10.3" Stroke="#E3BC6B" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+                  <Path Data="M 2.5,10.3 L 1.2,9.4 M 13.5,10.3 L 14.8,9.4" Stroke="#E3BC6B" StrokeThickness="1.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
                 </Canvas>
               </Viewbox>
             </StackPanel>
           </Grid>
-          <Grid x:Name="BarCrewGrid" Width="294" HorizontalAlignment="Left" Margin="0,2,0,0">
-            <Grid.ColumnDefinitions>
-              <ColumnDefinition Width="42"/>
-              <ColumnDefinition Width="42"/>
-              <ColumnDefinition Width="42"/>
-              <ColumnDefinition Width="42"/>
-              <ColumnDefinition Width="42"/>
-              <ColumnDefinition Width="42"/>
-              <ColumnDefinition Width="42"/>
-            </Grid.ColumnDefinitions>
-            <Grid.RowDefinitions>
-              <RowDefinition Height="34"/>
-              <RowDefinition Height="*"/>
-            </Grid.RowDefinitions>
-          </Grid>
+          <StackPanel x:Name="BarPlanRows" Margin="0,6,0,0">
+            <Border x:Name="BarRow0" Height="30" CornerRadius="15" Background="#0C1E26" BorderBrush="#42838A" BorderThickness="1" Margin="0,0,0,4">
+              <Grid Margin="11,0,11,0">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="30"/>
+                  <ColumnDefinition Width="42"/>
+                  <ColumnDefinition Width="5"/>
+                  <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="5 h:" FontFamily="Segoe UI" FontSize="11.5" Foreground="#E3EBF3" VerticalAlignment="Center"/>
+                <TextBlock x:Name="BarPct0" Grid.Column="1" Text="—" FontFamily="Segoe UI" FontSize="12" FontWeight="Bold" Foreground="#5CE6DA" VerticalAlignment="Center" HorizontalAlignment="Right"/>
+                <Border x:Name="BarTrack0" Grid.Column="3" Height="7" CornerRadius="3.5" Background="#374E63" VerticalAlignment="Center">
+                  <Border x:Name="BarFill0" Width="0" Height="7" CornerRadius="3.5" HorizontalAlignment="Left" Background="#2DBCB1"/>
+                </Border>
+              </Grid>
+            </Border>
+            <Border x:Name="BarRow1" Height="30" CornerRadius="15" Background="#0B1E1A" BorderBrush="#42836A" BorderThickness="1" Margin="0,0,0,4">
+              <Grid Margin="11,0,11,0">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="30"/>
+                  <ColumnDefinition Width="42"/>
+                  <ColumnDefinition Width="5"/>
+                  <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="Sem:" FontFamily="Segoe UI" FontSize="11.5" Foreground="#E3EBF3" VerticalAlignment="Center"/>
+                <TextBlock x:Name="BarPct1" Grid.Column="1" Text="—" FontFamily="Segoe UI" FontSize="12" FontWeight="Bold" Foreground="#5AE39A" VerticalAlignment="Center" HorizontalAlignment="Right"/>
+                <Border x:Name="BarTrack1" Grid.Column="3" Height="7" CornerRadius="3.5" Background="#374E63" VerticalAlignment="Center">
+                  <Border x:Name="BarFill1" Width="0" Height="7" CornerRadius="3.5" HorizontalAlignment="Left" Background="#24C371"/>
+                </Border>
+              </Grid>
+            </Border>
+            <Border x:Name="BarRow2" Height="30" CornerRadius="15" Background="#211B0F" BorderBrush="#9C7A35" BorderThickness="1" Margin="0">
+              <Grid Margin="11,0,11,0">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="30"/>
+                  <ColumnDefinition Width="42"/>
+                  <ColumnDefinition Width="5"/>
+                  <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="Mes:" FontFamily="Segoe UI" FontSize="11.5" Foreground="#E3EBF3" VerticalAlignment="Center"/>
+                <TextBlock x:Name="BarPct2" Grid.Column="1" Text="—" FontFamily="Segoe UI" FontSize="12" FontWeight="Bold" Foreground="#F6B93F" VerticalAlignment="Center" HorizontalAlignment="Right"/>
+                <Border x:Name="BarTrack2" Grid.Column="3" Height="7" CornerRadius="3.5" Background="#374E63" VerticalAlignment="Center">
+                  <Border x:Name="BarFill2" Width="0" Height="7" CornerRadius="3.5" HorizontalAlignment="Left" Background="#ECA92A"/>
+                </Border>
+              </Grid>
+            </Border>
+          </StackPanel>
         </StackPanel>
-        <Border x:Name="BarViewSwitch" Width="24" Height="24" CornerRadius="7" Background="Transparent" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,9,0" ToolTip="Cambiar a vista tarjeta" Cursor="Hand">
-          <Viewbox Width="16" Height="16" HorizontalAlignment="Center" VerticalAlignment="Center">
+        <Border x:Name="BarViewSwitch" Grid.Column="2" Width="32" Height="32" CornerRadius="8" Background="Transparent" BorderThickness="0" HorizontalAlignment="Right" VerticalAlignment="Center" ToolTip="Cambiar a vista tarjeta" Cursor="Hand">
+          <Viewbox Width="20" Height="20" HorizontalAlignment="Center" VerticalAlignment="Center">
             <Canvas x:Name="BarViewIconCanvas" Width="16" Height="16">
-              <Path Data="M 2.4,5.6 L 12.6,5.6" Stroke="#E3BC6B" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+              <Path Data="M 2.4,5.6 L 12.6,5.6" Stroke="#E3BC6B" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
               <Path Data="M 10.2,3.2 L 12.9,5.6 L 10.2,8.0" Stroke="#E3BC6B" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
-              <Path Data="M 13.6,10.4 L 3.4,10.4" Stroke="#E3BC6B" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+              <Path Data="M 13.6,10.4 L 3.4,10.4" Stroke="#E3BC6B" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
               <Path Data="M 5.8,8.0 L 3.1,10.4 L 5.8,12.8" Stroke="#E3BC6B" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
             </Canvas>
           </Viewbox>
@@ -688,8 +720,9 @@ $CrewStrip       = $win.FindName('CrewStrip')
 $CrewGrid        = $win.FindName('CrewGrid')
 $Footnote        = $win.FindName('Footnote')
 
-# Vista Barra (spec v3h, 820 × 72 DIP): elementos
+# Vista Barra (spec v4h, 1200 × 176 DIP): elementos
 $BarRoot           = $win.FindName('BarRoot')
+$BarEmblem         = $win.FindName('BarEmblem')
 $BarBrand          = $win.FindName('BarBrand')
 $BarTitle          = $win.FindName('BarTitle')
 $BarStatusPill     = $win.FindName('BarStatusPill')
@@ -698,14 +731,21 @@ $BarStatusDot      = $win.FindName('BarStatusDot')
 $BarStatusText     = $win.FindName('BarStatusText')
 $BarModel          = $win.FindName('BarModel')
 $BarPlan           = $win.FindName('BarPlan')
+$BarPlanTitle      = $win.FindName('BarPlanTitle')
+$BarPlanRows       = $win.FindName('BarPlanRows')
 $BarCrewTitle      = $win.FindName('BarCrewTitle')
 $BarCounterPanel   = $win.FindName('BarCounterPanel')
 $BarCounter        = $win.FindName('BarCounter')
 $BarCrewGrid       = $win.FindName('BarCrewGrid')
 $BarViewSwitch     = $win.FindName('BarViewSwitch')
 $BarViewIconCanvas = $win.FindName('BarViewIconCanvas')
-$script:BarPcts  = @{ rolling = $win.FindName('BarPctRolling'); weekly = $win.FindName('BarPctWeekly'); monthly = $win.FindName('BarPctMonthly') }
-$script:BarFills = @{ rolling = $win.FindName('BarFillRolling'); weekly = $win.FindName('BarFillWeekly'); monthly = $win.FindName('BarFillMonthly') }
+$script:BarPcts  = @{ rolling = $win.FindName('BarPct0'); weekly = $win.FindName('BarPct1'); monthly = $win.FindName('BarPct2') }
+$script:BarFills = @{ rolling = $win.FindName('BarFill0'); weekly = $win.FindName('BarFill1'); monthly = $win.FindName('BarFill2') }
+$script:BarTracks = @{ rolling = $win.FindName('BarTrack0'); weekly = $win.FindName('BarTrack1'); monthly = $win.FindName('BarTrack2') }
+$script:BarRowBorders = @{ rolling = $win.FindName('BarRow0'); weekly = $win.FindName('BarRow1'); monthly = $win.FindName('BarRow2') }
+# Emblema = sticker real de Chaco (spec v4h §6.1): Tarjeta 44 (barquito.png), Barra 62 (barquito@2x.png)
+$Emblem.Source = Get-EmblemBitmap 'barquito.png'
+$BarEmblem.Source = Get-EmblemBitmap 'barquito@2x.png'
 $script:ModelFull = ''
 
 # Rótulos de fuente (mejora #3): qué mide cada bloque y qué NO incluye
@@ -722,7 +762,7 @@ $script:Pcts   = @{ rolling = $win.FindName('PctRolling'); weekly = $win.FindNam
 $script:Resets = @{ rolling = $win.FindName('ResetRolling'); weekly = $win.FindName('ResetWeekly'); monthly = $win.FindName('ResetMonthly') }
 $script:ResetBoxes = @{ rolling = $win.FindName('ResetBoxRolling'); weekly = $win.FindName('ResetBoxWeekly'); monthly = $win.FindName('ResetBoxMonthly') }
 
-# Vistas: Tarjeta (460x519, spec v3) | Barra (820x72, spec v3h -> t_3aa974f0).
+# Vistas: Tarjeta (460x519, spec v3) | Barra (1200x176, spec v4h).
 # Única rutina de cambio: Set-View (la llaman el botón ⇄ de cada vista y el menú "Vista").
 $script:BarViewAvailable = $true
 $script:View = if ([string]$script:Settings.view -eq 'bar') { 'bar' } else { 'card' }
@@ -839,7 +879,9 @@ function Get-OfflineReason {
   return 'OpenCode no responde'
 }
 function Set-StatusPillTo($pill, $anchorBox, $dot, $txt, [string]$state, [bool]$isBar) {
-  # 4 estados del pill de estado (spec v3 §5.5 / v3h §4.2): colores, ícono (ancla / punto), texto, pulso y glow
+  # 4 estados del pill de estado (spec v3 §5.5 / v4h §4.4): colores, ícono (ancla / punto), texto, pulso y glow.
+  # En la Barra v4h los bordes usan la paleta de la spec v4h (pillWarnEdge #C96A64, pillOffEdge #6B7A89, pillReadyEdge #70808F);
+  # la Tarjeta conserva sus bordes de siempre.
   if ($state -ne 'trabajando') {
     Stop-Pulse $anchorBox
     $anchorBox.Visibility = [Windows.Visibility]::Collapsed
@@ -867,21 +909,24 @@ function Set-StatusPillTo($pill, $anchorBox, $dot, $txt, [string]$state, [bool]$
     }
     'limite' {
       $pill.Background = Brush ([Windows.Media.Color]::FromRgb(0x2E, 0x1A, 0x1A))
-      $pill.BorderBrush = Brush ([Windows.Media.Color]::FromRgb(0xB8, 0x54, 0x4E))
+      if ($isBar) { $pill.BorderBrush = Brush ([Windows.Media.Color]::FromRgb(0xC9, 0x6A, 0x64)) }
+      else        { $pill.BorderBrush = Brush ([Windows.Media.Color]::FromRgb(0xB8, 0x54, 0x4E)) }
       $dot.Fill = Brush ([Windows.Media.Color]::FromRgb(0xFF, 0x6B, 0x6B))
       $txt.Foreground = Brush ([Windows.Media.Color]::FromRgb(0xFF, 0xD8, 0xD4))
       $txt.Text = 'límite'
     }
     'offline' {
       $pill.Background = Brush ([Windows.Media.Color]::FromRgb(0x1A, 0x22, 0x2B))
-      $pill.BorderBrush = Brush ([Windows.Media.Color]::FromRgb(0x4E, 0x5C, 0x6B))
+      if ($isBar) { $pill.BorderBrush = Brush ([Windows.Media.Color]::FromRgb(0x6B, 0x7A, 0x89)) }
+      else        { $pill.BorderBrush = Brush ([Windows.Media.Color]::FromRgb(0x4E, 0x5C, 0x6B)) }
       $dot.Fill = Brush ([Windows.Media.Color]::FromRgb(0xFF, 0x6B, 0x6B))
       $txt.Foreground = Brush ([Windows.Media.Color]::FromRgb(0xB4, 0xC0, 0xCD))
       $txt.Text = 'sin conexión'
     }
     default {
       $pill.Background = Brush ([Windows.Media.Color]::FromRgb(0x18, 0x21, 0x2A))
-      $pill.BorderBrush = Brush ([Windows.Media.Color]::FromRgb(0x5C, 0x6B, 0x7A))
+      if ($isBar) { $pill.BorderBrush = Brush ([Windows.Media.Color]::FromRgb(0x70, 0x80, 0x8F)) }
+      else        { $pill.BorderBrush = Brush ([Windows.Media.Color]::FromRgb(0x5C, 0x6B, 0x7A)) }
       $dot.Fill = Brush ([Windows.Media.Color]::FromRgb(0x3B, 0xD9, 0x8B))
       $txt.Foreground = Brush ([Windows.Media.Color]::FromRgb(0xF0, 0xF4, 0xF8))
       $txt.Text = 'en guardia'
@@ -984,6 +1029,8 @@ function Update-BarPlanTip {
   if ($script:GoShortLong) { $tip = $tip + [Environment]::NewLine + $script:GoShortLong }
   if ($script:HermesWorkLegendText) { $tip = $tip + [Environment]::NewLine + $script:HermesWorkLegendText }
   $BarPlan.ToolTip = $tip
+  $BarPlanRows.ToolTip = $tip
+  $BarPlanTitle.ToolTip = $tip
 }
 function Update-BarBrandTip {
   # Tooltip del emblema + BITÁCORA en la Barra (v3h §7): Sesión / Hoy / Hermes hoy
@@ -995,6 +1042,7 @@ function Update-BarBrandTip {
   ) -join [Environment]::NewLine
   $BarBrand.ToolTip = $tip
   $BarTitle.ToolTip = $tip
+  $BarEmblem.ToolTip = $tip
 }
 function Update-GoUi {
   $t = Get-GoStateTexts
@@ -1042,28 +1090,67 @@ function Set-Meter([string]$kind, $meter) {
   $bar.Width = $w
 }
 function Set-BarMeter([string]$kind, $meter) {
-  # Mini-barra de PLAN GO en la Barra (v3h §4.4): pista 41 × 4, relleno clamp(round(41×pct/100), 2, 41)
-  $pctT = $script:BarPcts[$kind]
-  $fill = $script:BarFills[$kind]
+  # Fila de PLAN GO en la Barra v4h (§4.2): pill 256x30, % 12 Bold, riel 155x7 y relleno proporcional.
+  # Acento por tramo (5 h teal / Sem verde / Mes ámbar); override >=70 ámbar (borde #E8B44A + glow #ECA92A 10/0.35)
+  # y >=90 rojo; sin dato: fila neutral, '—' y sin relleno.
+  $pctT  = $script:BarPcts[$kind]
+  $fill  = $script:BarFills[$kind]
+  $track = $script:BarTracks[$kind]
+  $row   = $script:BarRowBorders[$kind]
+  if ($null -eq $row) { return }
+  $pal = switch ($kind) {
+    'weekly'  { @{ bg = '#0B1E1A'; edge = '#42836A'; pct = '#5AE39A'; bar = '#24C371' } }
+    'monthly' { @{ bg = '#211B0F'; edge = '#9C7A35'; pct = '#F6B93F'; bar = '#ECA92A' } }
+    default   { @{ bg = '#0C1E26'; edge = '#42838A'; pct = '#5CE6DA'; bar = '#2DBCB1' } }
+  }
+  $glow = $false
   if ($null -eq $meter) {
     $pctT.Text = '—'
-    $pctT.Foreground = Brush ([Windows.Media.Color]::FromRgb(0xF3, 0xF6, 0xFA))
+    $pctT.Foreground = Brush (HexColor '#F3F6FA')
+    $row.Background = Brush (HexColor '#0E1A25')
+    $row.BorderBrush = Brush (HexColor '#4E6379')
     $fill.Width = 0
-    $fill.Background = Brush ([Windows.Media.Color]::FromRgb(0x3B, 0xD9, 0x8B))
-    return
+  } else {
+    $pct = [double]$meter.percent
+    if ($pct -lt 0) { $pct = 0 } elseif ($pct -gt 100) { $pct = 100 }
+    $pctT.Text = Fmt-Pct $pct
+    if ($pct -ge 90) {
+      $row.Background = Brush (HexColor '#241212')
+      $row.BorderBrush = Brush (HexColor '#C2635C')
+      $pctT.Foreground = Brush (HexColor '#FF7B7B')
+      $fill.Background = Brush (HexColor '#FF6B6B')
+    } elseif ($pct -ge 70) {
+      $row.Background = Brush (HexColor '#211B0F')
+      $row.BorderBrush = Brush (HexColor '#E8B44A')
+      $pctT.Foreground = Brush (HexColor '#F5B544')
+      $fill.Background = Brush (HexColor '#ECA92A')
+      $glow = $true
+    } else {
+      $row.Background = Brush (HexColor $pal.bg)
+      $row.BorderBrush = Brush (HexColor $pal.edge)
+      $pctT.Foreground = Brush (HexColor $pal.pct)
+      $fill.Background = Brush (HexColor $pal.bar)
+    }
+    $w = 0
+    if ($pct -gt 0) {
+      $tw = 155.0
+      try { if ($track.ActualWidth -gt 0) { $tw = [double]$track.ActualWidth } } catch { }
+      $w = [Math]::Round($tw * ([Math]::Min($pct, 100) / 100.0), 1)
+      if ($w -lt 2) { $w = 2 }
+      if ($w -gt $tw) { $w = $tw }
+    }
+    $fill.Width = $w
   }
-  $pct = [double]$meter.percent
-  if ($pct -lt 0) { $pct = 0 } elseif ($pct -gt 100) { $pct = 100 }
-  $pctT.Text = Fmt-Pct $pct
-  $pctT.Foreground = Brush (Get-PctColor $pct)
-  $fill.Background = Brush (Get-BarColor $pct)
-  $w = 0
-  if ($pct -gt 0) {
-    $w = [Math]::Round(41 * ($pct / 100.0), 1)
-    if ($w -lt 2) { $w = 2 }
-    if ($w -gt 41) { $w = 41 }
+  if ($glow) {
+    $eff = New-Object Windows.Media.Effects.DropShadowEffect
+    $eff.BlurRadius = 10
+    $eff.ShadowDepth = 0
+    $eff.Opacity = 0.35
+    $eff.Color = [Windows.Media.Color]::FromRgb(0xEC, 0xA9, 0x2A)
+    $row.Effect = $eff
+  } elseif ($null -ne $row.Effect) {
+    $row.Effect = $null
   }
-  $fill.Width = $w
 }
 function Apply-Go {
   if ($null -eq $script:Go) {
@@ -1718,17 +1805,17 @@ function Get-CrewCellTip($m, [bool]$active, [double]$nowEpoch) {
 
 $script:BarCrewCells = @()
 function Initialize-BarCrewStrip {
-  # Barra (v3h §4.5): 7 columnas fijas de 42 DIP; avatar 34 + aro + punto 11 (activo) / globito z² 15 (reposo) + nombre 10 SemiBold
+  # Barra v4h (§4.1): 7 columnas fijas de 76 DIP; imagen 64 + aro 66 (2.5) + punto 12 (activo) / globito z² 25 (reposo) + nombre 12.5 SemiBold
   $script:BarCrewCells = @()
   for ($i = 0; $i -lt $script:CrewMeta.Count; $i++) {
     $m = $script:CrewMeta[$i]
     $cell = New-Object Windows.Controls.Grid
-    $cell.Width = 42; $cell.Height = 34
+    $cell.Width = 76; $cell.Height = 68
     [Windows.Controls.Grid]::SetColumn($cell, $i)
     [Windows.Controls.Grid]::SetRow($cell, 0)
 
     $img = New-Object Windows.Controls.Image
-    $img.Width = 34; $img.Height = 34
+    $img.Width = 64; $img.Height = 64
     $img.HorizontalAlignment = [Windows.HorizontalAlignment]::Center
     $img.VerticalAlignment = [Windows.VerticalAlignment]::Center
     [Windows.Media.RenderOptions]::SetBitmapScalingMode($img, [Windows.Media.BitmapScalingMode]::HighQuality)
@@ -1736,53 +1823,53 @@ function Initialize-BarCrewStrip {
     [void]$cell.Children.Add($img)
 
     $ring = New-Object System.Windows.Shapes.Ellipse
-    $ring.Width = 34; $ring.Height = 34
-    $ring.StrokeThickness = 2
-    $ring.Stroke = Brush ([Windows.Media.Color]::FromRgb(0x6E, 0x80, 0x92))
+    $ring.Width = 66; $ring.Height = 66
+    $ring.StrokeThickness = 2.5
+    $ring.Stroke = Brush ([Windows.Media.Color]::FromRgb(0x76, 0x88, 0x9A))
     $ring.HorizontalAlignment = [Windows.HorizontalAlignment]::Center
     $ring.VerticalAlignment = [Windows.VerticalAlignment]::Center
     [void]$cell.Children.Add($ring)
 
     $dot = New-Object System.Windows.Shapes.Ellipse
-    $dot.Width = 11; $dot.Height = 11
+    $dot.Width = 12; $dot.Height = 12
     $dot.Fill = Brush ([Windows.Media.Color]::FromRgb(0x3B, 0xD9, 0x8B))
-    $dot.Stroke = Brush ([Windows.Media.Color]::FromRgb(0x0F, 0x17, 0x1F))
-    $dot.StrokeThickness = 1.8
+    $dot.Stroke = Brush ([Windows.Media.Color]::FromRgb(0x12, 0x1C, 0x27))
+    $dot.StrokeThickness = 2.2
     $dot.HorizontalAlignment = [Windows.HorizontalAlignment]::Right
     $dot.VerticalAlignment = [Windows.VerticalAlignment]::Bottom
-    $dot.Margin = New-Object Windows.Thickness(0, 0, 0, 1)
+    $dot.Margin = New-Object Windows.Thickness(0, 0, 3, 3)
     $dot.Visibility = [Windows.Visibility]::Collapsed
     [void]$cell.Children.Add($dot)
 
     $zbadge = New-Object Windows.Controls.Border
-    $zbadge.Width = 15; $zbadge.Height = 15
-    $zbadge.CornerRadius = New-Object Windows.CornerRadius(7.5)
-    $zbadge.Background = Brush ([Windows.Media.Color]::FromRgb(0x1B, 0x25, 0x30))
-    $zbadge.BorderBrush = Brush ([Windows.Media.Color]::FromRgb(0x6E, 0x80, 0x92))
-    $zbadge.BorderThickness = New-Object Windows.Thickness(1)
+    $zbadge.Width = 25; $zbadge.Height = 25
+    $zbadge.CornerRadius = New-Object Windows.CornerRadius(12.5)
+    $zbadge.Background = Brush ([Windows.Media.Color]::FromRgb(0x17, 0x22, 0x2F))
+    $zbadge.BorderBrush = Brush ([Windows.Media.Color]::FromRgb(0x76, 0x88, 0x9A))
+    $zbadge.BorderThickness = New-Object Windows.Thickness(1.2)
     $zbadge.HorizontalAlignment = [Windows.HorizontalAlignment]::Right
     $zbadge.VerticalAlignment = [Windows.VerticalAlignment]::Top
-    $zbadge.Margin = New-Object Windows.Thickness(0, 0, -1, 0)
+    $zbadge.Margin = New-Object Windows.Thickness(0, -5, -5, 0)
     $zbadge.Visibility = [Windows.Visibility]::Visible
     $zt = New-Object Windows.Controls.TextBlock
     $zt.Text = 'z²'
-    $zt.FontSize = 8.5
+    $zt.FontSize = 10.5
     $zt.FontWeight = [Windows.FontWeights]::Bold
-    $zt.Foreground = Brush ([Windows.Media.Color]::FromRgb(0xA6, 0xB3, 0xC4))
+    $zt.Foreground = Brush ([Windows.Media.Color]::FromRgb(0xC8, 0xD3, 0xE0))
     $zt.HorizontalAlignment = [Windows.HorizontalAlignment]::Center
     $zt.VerticalAlignment = [Windows.VerticalAlignment]::Center
-    $zt.Margin = New-Object Windows.Thickness(0, -1, 0, 0)
+    $zt.Margin = New-Object Windows.Thickness(0, -1.5, 0, 0)
     $zbadge.Child = $zt
     [void]$cell.Children.Add($zbadge)
 
     $nm = New-Object Windows.Controls.TextBlock
     $nm.Text = [string]$m.name
-    $nm.FontSize = 10
+    $nm.FontSize = 12.5
     $nm.FontWeight = [Windows.FontWeights]::SemiBold
-    $nm.Foreground = Brush ([Windows.Media.Color]::FromRgb(0x8B, 0x9B, 0xAC))
+    $nm.Foreground = Brush ([Windows.Media.Color]::FromRgb(0xB6, 0xC4, 0xD2))
     $nm.HorizontalAlignment = [Windows.HorizontalAlignment]::Center
     $nm.VerticalAlignment = [Windows.VerticalAlignment]::Top
-    $nm.Margin = New-Object Windows.Thickness(0, 1, 0, 0)
+    $nm.Margin = New-Object Windows.Thickness(0, 3, 0, 0)
     [Windows.Controls.Grid]::SetColumn($nm, $i)
     [Windows.Controls.Grid]::SetRow($nm, 1)
 
@@ -1793,15 +1880,17 @@ function Initialize-BarCrewStrip {
 }
 
 function Set-BarCrewCell([int]$idx, [bool]$active, [double]$nowEpoch) {
+  # activo = aro 66 #3BD98B 2.5 + glow 12/0.65 + punto 12 abajo-derecha, sin globito, nombre #F3F6FA;
+  # reposo = aro 66 #76889A 2.5 + globito z² 25 arriba-derecha, nombre #B6C4D2
   $c = $script:BarCrewCells[$idx]
   $m = $c.meta
   $ring = $c.ring
+  $ring.Width = 66; $ring.Height = 66
+  $ring.StrokeThickness = 2.5
   if ($active) {
-    $ring.Width = 34; $ring.Height = 34
-    $ring.StrokeThickness = 2.5
     $ring.Stroke = Brush ([Windows.Media.Color]::FromRgb(0x3B, 0xD9, 0x8B))
     $glow = New-Object Windows.Media.Effects.DropShadowEffect
-    $glow.BlurRadius = 8
+    $glow.BlurRadius = 12
     $glow.ShadowDepth = 0
     $glow.Opacity = 0.65
     $glow.Color = [Windows.Media.Color]::FromRgb(0x3B, 0xD9, 0x8B)
@@ -1810,20 +1899,17 @@ function Set-BarCrewCell([int]$idx, [bool]$active, [double]$nowEpoch) {
     $c.zbadge.Visibility = [Windows.Visibility]::Collapsed
     $c.nameBlock.Foreground = Brush ([Windows.Media.Color]::FromRgb(0xF3, 0xF6, 0xFA))
   } else {
-    $ring.Width = 34; $ring.Height = 34
-    $ring.StrokeThickness = 2
-    $ring.Stroke = Brush ([Windows.Media.Color]::FromRgb(0x6E, 0x80, 0x92))
+    $ring.Stroke = Brush ([Windows.Media.Color]::FromRgb(0x76, 0x88, 0x9A))
     $ring.Effect = $null
     $c.dot.Visibility = [Windows.Visibility]::Collapsed
     $c.zbadge.Visibility = [Windows.Visibility]::Visible
-    $c.nameBlock.Foreground = Brush ([Windows.Media.Color]::FromRgb(0x8B, 0x9B, 0xAC))
+    $c.nameBlock.Foreground = Brush ([Windows.Media.Color]::FromRgb(0xB6, 0xC4, 0xD2))
   }
   $tip = Get-CrewCellTip $m $active $nowEpoch
   $c.cell.ToolTip = $tip
   $c.img.ToolTip = $tip
   $c.nameBlock.ToolTip = $tip
 }
-
 function Get-CrewCountTip {
   $t = 'Tripulación fija de 7 perfiles: Luffy, Zoro, Nami, Usopp, Franky, Chopper, Robin'
   $other = @($script:HermesOtherActive | Where-Object { $_ })
@@ -2368,19 +2454,19 @@ $BarRoot.Add_MouseLeftButtonDown({
   }
 })
 
-# Vistas: Tarjeta (460 x ~517, spec v3) | Barra (820 x 72, spec v3h -> t_3aa974f0).
+# Vistas: Tarjeta (460 x ~517, spec v3) | Barra (1200 x 176, spec v4h).
 # Posición por vista (cardLeft/cardTop, barLeft/barTop) + barAnchor con SystemParameters.WorkArea.
 $script:ApplyingLayout = $false
 function Get-WorkAreaDips { return [Windows.SystemParameters]::WorkArea }
 function Get-AnchoredBarPos {
-  # v3h §10.4: centrada, a 8 DIP del borde de la barra de tareas (sin APIs de Shell)
+  # v4h §7.4 (barra 1200 x 176): centrada, a 8 DIP del borde de la barra de tareas (sin APIs de Shell)
   $wa = Get-WorkAreaDips
-  $top = if ($wa.Top -gt 0) { $wa.Top + 8 } else { $wa.Bottom - 72 - 8 }
-  if ($wa.Width -lt 820) {
+  $top = if ($wa.Top -gt 0) { $wa.Top + 8 } else { $wa.Bottom - 176 - 8 }
+  if ($wa.Width -lt 1200) {
     $left = $wa.Left
   } else {
-    $left = $wa.Left + ($wa.Width - 820) / 2
-    if ($left + 820 -gt $wa.Right) { $left = $wa.Right - 820 }
+    $left = $wa.Left + ($wa.Width - 1200) / 2
+    if ($left + 1200 -gt $wa.Right) { $left = $wa.Right - 1200 }
     if ($left -lt $wa.Left) { $left = $wa.Left }
   }
   return @([Math]::Round($left), [Math]::Round($top))
@@ -2413,8 +2499,8 @@ function Set-ViewSize([string]$view) {
       $Root.Visibility = [Windows.Visibility]::Collapsed
       $BarRoot.Visibility = [Windows.Visibility]::Visible
       $win.SizeToContent = [Windows.SizeToContent]::Manual
-      $win.Width = 820
-      $win.Height = 72
+      $win.Width = 1200
+      $win.Height = 176
     } else {
       $BarRoot.Visibility = [Windows.Visibility]::Collapsed
       $Root.Visibility = [Windows.Visibility]::Visible
@@ -2436,7 +2522,7 @@ function Set-PositionForView([string]$view) {
       $p = Get-AnchoredBarPos
       Set-WindowPos $p[0] $p[1]
     } else {
-      $p = Get-ClampedPos $bl $bt 820 72
+      $p = Get-ClampedPos $bl $bt 1200 176
       Set-WindowPos $p[0] $p[1]
     }
   } else {
@@ -2509,9 +2595,12 @@ function Set-View([string]$view) {
   Update-ViewChrome
   Save-Settings
   # refrescar medidas dependientes del layout de la vista nueva
-  if ($view -eq 'card') { Apply-Go }
+  Apply-Go
   try {
-    $win.Dispatcher.BeginInvoke([Action]{ try { Sync-PositionToActual } catch { } }, [Windows.Threading.DispatcherPriority]::Loaded) | Out-Null
+    $win.Dispatcher.BeginInvoke([Action]{
+      try { Sync-PositionToActual } catch { }
+      try { Apply-Go } catch { }
+    }, [Windows.Threading.DispatcherPriority]::Loaded) | Out-Null
   } catch { }
 }
 function Set-BarAnchor([bool]$on) {
@@ -2540,16 +2629,21 @@ function Apply-InitialView {
   }
 }
 
-# botón ⇄ (mismo control 24x24 en ambas vistas): no inicia DragMove (Handled en MouseLeftButtonDown);
-# hover: fondo #3B4B5B + icono #EBD5A4; reposo: transparente + icono #E3BC6B (spec v3 §9 / v3h §4.5)
-function Set-ViewSwitchVisualTo($switch, $canvas, [bool]$hover) {
-  $col = if ($hover) { [Windows.Media.Color]::FromRgb(0xEB, 0xD5, 0xA4) } else { [Windows.Media.Color]::FromRgb(0xE3, 0xBC, 0x6B) }
+# botón ⇄: 24x24 en la Tarjeta (v3) y 32x32 en la Barra (v4h §4.5); no inicia DragMove (Handled en MouseLeftButtonDown).
+# Hover Tarjeta: fondo #3B4B5B + icono #EBD5A4 (v3 §9). Hover Barra: fondo #5E7690 + icono #F2E0B6 (v4h §4.5).
+# Reposo: transparente + icono #E3BC6B en ambas. Foco visible en la Barra: borde #EBD5A4 2 DIP radio 8.
+function Set-ViewSwitchVisualTo($switch, $canvas, [bool]$hover, [bool]$isBar = $false) {
+  $col = if ($hover) {
+    if ($isBar) { [Windows.Media.Color]::FromRgb(0xF2, 0xE0, 0xB6) } else { [Windows.Media.Color]::FromRgb(0xEB, 0xD5, 0xA4) }
+  } else { [Windows.Media.Color]::FromRgb(0xE3, 0xBC, 0x6B) }
   $b = Brush $col
   foreach ($ch in $canvas.Children) {
     if ($ch -is [System.Windows.Shapes.Path]) { $ch.Stroke = $b }
   }
-  if ($hover) { $switch.Background = Brush ([Windows.Media.Color]::FromRgb(0x3B, 0x4B, 0x5B)) }
-  else        { $switch.Background = [Windows.Media.Brushes]::Transparent }
+  if ($hover) {
+    if ($isBar) { $switch.Background = Brush ([Windows.Media.Color]::FromRgb(0x5E, 0x76, 0x90)) }
+    else        { $switch.Background = Brush ([Windows.Media.Color]::FromRgb(0x3B, 0x4B, 0x5B)) }
+  } else { $switch.Background = [Windows.Media.Brushes]::Transparent }
 }
 function Toggle-View { if ($script:View -eq 'card') { Set-View 'bar' } else { Set-View 'card' } }
 $ViewSwitch.Add_MouseLeftButtonDown({ $_.Handled = $true })
@@ -2557,15 +2651,25 @@ $ViewSwitch.Add_MouseLeftButtonUp({
   $_.Handled = $true
   Toggle-View
 })
-$ViewSwitch.Add_MouseEnter({ Set-ViewSwitchVisualTo $ViewSwitch $ViewIconCanvas $true })
-$ViewSwitch.Add_MouseLeave({ Set-ViewSwitchVisualTo $ViewSwitch $ViewIconCanvas $false })
+$ViewSwitch.Add_MouseEnter({ Set-ViewSwitchVisualTo $ViewSwitch $ViewIconCanvas $true $false })
+$ViewSwitch.Add_MouseLeave({ Set-ViewSwitchVisualTo $ViewSwitch $ViewIconCanvas $false $false })
 $BarViewSwitch.Add_MouseLeftButtonDown({ $_.Handled = $true })
 $BarViewSwitch.Add_MouseLeftButtonUp({
   $_.Handled = $true
   Toggle-View
 })
-$BarViewSwitch.Add_MouseEnter({ Set-ViewSwitchVisualTo $BarViewSwitch $BarViewIconCanvas $true })
-$BarViewSwitch.Add_MouseLeave({ Set-ViewSwitchVisualTo $BarViewSwitch $BarViewIconCanvas $false })
+$BarViewSwitch.Add_MouseEnter({ Set-ViewSwitchVisualTo $BarViewSwitch $BarViewIconCanvas $true $true })
+$BarViewSwitch.Add_MouseLeave({ Set-ViewSwitchVisualTo $BarViewSwitch $BarViewIconCanvas $false $true })
+# foco visible del botón ⇄ de la Barra (v4h §4.5): borde #EBD5A4 de 2 DIP, radio 8
+$BarViewSwitch.Focusable = $true
+$BarViewSwitch.Add_GotKeyboardFocus({
+  $BarViewSwitch.BorderBrush = Brush ([Windows.Media.Color]::FromRgb(0xEB, 0xD5, 0xA4))
+  $BarViewSwitch.BorderThickness = New-Object Windows.Thickness(2)
+})
+$BarViewSwitch.Add_LostKeyboardFocus({
+  $BarViewSwitch.BorderBrush = $null
+  $BarViewSwitch.BorderThickness = New-Object Windows.Thickness(0)
+})
 
 # context menu (orden final spec v3h §10.2)
 $ctx = [Windows.Controls.ContextMenu]::new()

@@ -37,7 +37,18 @@ candidato a activo; no agrega el gasto del dia):
 Salida: {"ok": true, "activeWindowS": 150, "lastActivity": {"perfil": <epoch|null>, ...},
          "lastDesc": {"perfil": "..."}, "leases": {"perfil": {"since": <epoch>,
          "until": <epoch>} | null}, "workSince": <epoch|null>,
-         "workUntil": <epoch|null>, "errors": N}
+         "workUntil": <epoch|null>, "models": {"perfil": "modelo"}, "errors": N}
+  "models" = sessions.model de la sesion mas reciente del perfil (archived=0,
+  solo texto ASCII imprimible, max 80 chars); lo usa el widget para mostrar los
+  modelos realmente en uso de la tripulacion activa.
+
+Modo modelos de la ultima hora (fallback cuando no hay tripulantes activos en
+la ventana de 150 s; overlay.ps1 lo lanza en segundo plano cada ~60 s):
+  <python> hermes-spend.py --crew-models [--active-window=3600] [--only=slug1,...]
+Salida: {"ok": true, "window": 3600, "models": {"perfil": {"model": "modelo",
+         "last": <epoch>}}, "errors": N}
+  Solo la ultima sesion con modelo no vacio y coalesce(last_activity_at,
+  started_at) dentro de la ventana (archived=0, incluye hidden); read-only.
   "lastActivity" = MAX(coalesce(last_activity_at, started_at)) por perfil
   (archived=0, incluye hidden), solo lectura. El widget compara ese epoch
   contra la ventana activa: un toque de mantenimiento en state.db no cambia
@@ -94,6 +105,27 @@ SQL_LEASES = (
     "SELECT MIN(acquired_at), MAX(expires_at) FROM session_turn_leases "
     "WHERE expires_at > ?"
 )
+
+SQL_MODEL = (
+    "SELECT model FROM sessions "
+    "WHERE COALESCE(archived, 0) = 0 AND TRIM(COALESCE(model, '')) <> '' "
+    "ORDER BY COALESCE(last_activity_at, started_at) DESC LIMIT 1"
+)
+
+SQL_MODEL_WIN = (
+    "SELECT model, COALESCE(last_activity_at, started_at) FROM sessions "
+    "WHERE COALESCE(archived, 0) = 0 AND TRIM(COALESCE(model, '')) <> '' "
+    "AND COALESCE(last_activity_at, started_at) >= ? "
+    "ORDER BY COALESCE(last_activity_at, started_at) DESC LIMIT 1"
+)
+
+
+def clean_model(value):
+    """Texto de modelo seguro para mostrar: ASCII imprimible, sin controles, <= 80."""
+    if not value:
+        return ""
+    txt = "".join(ch for ch in str(value) if 32 <= ord(ch) < 127)
+    return txt.strip()[:80]
 
 
 def hermes_home():
@@ -170,6 +202,7 @@ def main_crew_activity(home):
     last_activity = {}
     last_desc = {}
     leases = {}
+    models = {}
     errors = 0
     work_since = None
     work_until = None
@@ -181,6 +214,12 @@ def main_crew_activity(home):
             last_activity[slug] = float(row[0]) if row and row[0] is not None else None
             drow = conn.execute(SQL_DESC).fetchone()
             last_desc[slug] = (str(drow[0]) if drow and drow[0] else "")[:200]
+            try:
+                mrow = conn.execute(SQL_MODEL).fetchone()
+                if mrow and mrow[0]:
+                    models[slug] = clean_model(mrow[0])
+            except Exception:
+                pass
             lrow = None
             try:
                 lrow = conn.execute(SQL_LEASES, (now,)).fetchone()
@@ -211,8 +250,42 @@ def main_crew_activity(home):
         "leases": leases,
         "workSince": work_since,
         "workUntil": work_until,
+        "models": models,
         "errors": int(errors),
     }
+    if not ok:
+        out["error"] = "sin bases legibles" if not entries else "ninguna base respondio"
+    sys.stdout.write(json.dumps(out, separators=(",", ":")) + "\n")
+
+
+def main_crew_models(home):
+    """Modelo de la ultima sesion con modelo por perfil dentro de la ventana (read-only)."""
+    only = only_slugs()
+    entries = db_entries(home)
+    if only is not None:
+        wanted = set(only)
+        entries = [(slug, db) for slug, db in entries if slug in wanted]
+    win = active_window()
+    cutoff = time.time() - win
+    models = {}
+    errors = 0
+    for slug, db in entries:
+        conn = None
+        try:
+            conn = sqlite3.connect(ro_uri(db), uri=True, timeout=TIMEOUT_S)
+            row = conn.execute(SQL_MODEL_WIN, (cutoff,)).fetchone()
+            if row and row[0] and row[1] is not None:
+                models[slug] = {"model": clean_model(row[0]), "last": float(row[1])}
+        except Exception:
+            errors += 1
+        finally:
+            if conn is not None:
+                try:
+                    conn.close()
+                except Exception:
+                    pass
+    ok = len(entries) > 0 and errors < len(entries)
+    out = {"ok": bool(ok), "window": int(win), "models": models, "errors": int(errors)}
     if not ok:
         out["error"] = "sin bases legibles" if not entries else "ninguna base respondio"
     sys.stdout.write(json.dumps(out, separators=(",", ":")) + "\n")
@@ -291,6 +364,8 @@ if __name__ == "__main__":
     try:
         if "--crew-activity" in sys.argv[1:]:
             main_crew_activity(hermes_home())
+        elif "--crew-models" in sys.argv[1:]:
+            main_crew_models(hermes_home())
         else:
             main()
     except Exception as exc:  # nunca tirar stacktrace a la salida del widget

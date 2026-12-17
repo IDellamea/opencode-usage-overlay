@@ -3,28 +3,35 @@
 Widget flotante, siempre encima, con el uso de OpenCode en tiempo real y el tema
 **BITÁCORA v3**, con **dos vistas** intercambiables desde la interfaz: la
 **Tarjeta** vertical (460 px) y la **Barra** compacta **dentro de la barra de
-tareas de Windows** (560 × ~44 DIP, spec v4c).
+tareas de Windows** (600 × ~44 DIP, spec v4c). Un **botón de plan** (arriba de
+**⇄** en la Tarjeta, al lado de **⇄** en la Barra) o el menú
+`Plan ▸ OpenCode Go | Claude | ChatGPT` cambian el bloque de límites entre
+**PLAN GO**, **PLAN CLAUDE** y **PLAN CHATGPT**, con las ventanas reales de cada
+plan, y debajo del modelo se muestran los **modelos realmente activos** de la
+tripulación (p. ej. `claude-opus-5-5` de Luffy + `deepseek-v4.1-flash`).
 
 La **Tarjeta** usa card petróleo oscuro, barquito (sticker real `assets\barquito.png` 44×44) + `BITÁCORA`, panel
-`SESIÓN` | `HOY` con badge `Hermes hoy: N tok`, `PLAN GO` con leyenda `Trabajó
+`SESIÓN` | `HOY` con badge `Hermes hoy: N tok`, bloque de límites del plan
+elegido (`PLAN GO` / `PLAN CLAUDE` / `PLAN CHATGPT`) con leyenda `Trabajó
 durante X`, y `TRIPULACIÓN` como **tira fija de 7 avatares** (Luffy, Zoro, Nami,
 Usopp, Franky, Chopper, Robin) con `● Activo` o `zZ Zzz`.
 
 La **Barra** (spec v4c) conserva la estética v4h (glass azul/petróleo, borde
 `#738799`, acentos oro/teal/verde/ámbar, barquito real y avatares reales) pero es
-**compacta y vive DENTRO de la barra de tareas de Windows**: 560 × ~44 DIP
+**compacta y vive DENTRO de la barra de tareas de Windows**: 600 × ~44 DIP
 (alto de la barra de tareas − 4), apoyada sobre la franja de la barra de tareas
 (Topmost), centrada verticalmente y por defecto en el hueco libre a la izquierda
-de la bandeja (`left = WorkArea.Right − 560 − margenBandeja`, `margenBandeja`
+de la bandeja (`left = WorkArea.Right − 600 − margenBandeja`, `margenBandeja`
 default 240 DIP). Una sola línea: `[barquito 30 + punto de estado] │
-[7 avatares 30: aro verde + punto o atenuado] │ [5h/Sem/Mes mini-barras 90×4 con
-% 10 Bold] │ [⇄ 20×20]`. Sin `BITÁCORA` ni pill visibles: el estado, el modelo,
-Sesión/Hoy/Hermes hoy van en el tooltip del barquito. El botón **⇄** de ambas
-vistas y el menú `Vista ▸ Tarjeta | Barra` alternan al instante y la vista se
-recuerda al relanzar.
+[7 avatares 30: aro verde + punto o atenuado] │ [inicial G/C/GPT + 1..3
+mini-barras 90×4 con % 10 Bold] │ [plan 20×20] [⇄ 20×20]`. Sin `BITÁCORA` ni
+pill visibles: el estado, el modelo, los modelos activos, Sesión/Hoy/Hermes hoy
+van en el tooltip del barquito. El botón **⇄** de ambas vistas y el menú
+`Vista ▸ Tarjeta | Barra` alternan al instante y la vista se recuerda al
+relanzar.
 
 ```
-[barquito•] │ (◉ ◉ ○ ○ ○ ○ ○) │ 5h ▬▬ 5.0% · Sem ▬▬▬ 30% · Mes ▬▬▬▬ 74% │ ⇄
+[barquito•] │ (◉ ◉ ○ ○ ○ ○ ○) │ G  5h ▬▬ 5.0% · Sem ▬▬▬ 30% · Mes ▬▬▬▬ 74% │ [plan] [⇄]
   ▲ punto verde/ámbar   activo = aro verde + punto · reposo = aro gris + opacidad 0.55
 ```
 
@@ -32,18 +39,19 @@ recuerda al relanzar.
 
 ```
 ┌────────────────────────────────────────────── 460 DIP ──┐
-│ ▁▁▁▁▁▁ ▁▁ (grip 34×4)                             [⇄]  │  franja de arrastre 28
+│ ▁▁▁▁▁▁ ▁▁ (grip 34×4)                            [plan] │  franja de arrastre 54
+│                                                    [⇄]  │
 │ [barquito]  BITÁCORA                         ⚓ ¡al abordaje! │
 │             opencode/deepseek-v4.1-flash-free          │
+│             [deepseek-v4.1-flash] [claude-opus-5-5]    │
 │ ┌───────────────────────┬──────────────────────────┐   │
 │ │ SESIÓN                │ HOY                      │   │
 │ │ 4.6 k  $0.00          │ 12.2 k  $0.00            │   │
 │ │ [🧭 Hermes hoy: 13.07 M tok]                      │   │
 │ └───────────────────────┴──────────────────────────┘   │
-│ PLAN GO                            Trabajó durante 1m 13s │
-│ 5 h     ▓▓░░░░░░░░░░   2.0%   🕐 02:53                 │
-│ Semana  ▓▓▓▓▓░░░░░░░  24%     📅 dom                   │
-│ Mes     ▓▓▓▓▓▓▓▓▓▓░░  70%     📅 30/12                 │
+│ PLAN CLAUDE                        Trabajó durante 1m 13s │
+│ Sesión  ▓▓▓░░░░░░░░░░  35%    🕐 17:00                 │
+│ Semana  ▓▓▓▓▓▓▓▓▓░░░  92%    📅 dom                    │
 │ ─────────────────────────────────────────────────────  │
 │ TRIPULACIÓN                                  7 agentes │
 │ ┌────────────────────────────────────────────────────┐ │
@@ -110,10 +118,11 @@ powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File overlay.ps1 -Demo
 |---|---|
 | Arrastrar | Mueve la Tarjeta libremente (posición `cardLeft/cardTop`). En la Barra anclada (`barAnchor=true`) se arrastra **sólo en horizontal** y se recuerda `barLeft`; el vertical queda fijo en la franja de la barra de tareas. Destildando `Anclar sobre la barra de tareas` pasa a posición manual libre (`barAnchor=false`, `barLeft/barTop` clampeados al WorkArea). Al arrancar se reacomoda si quedó fuera del área de trabajo (p. ej. barra de tareas o escalado 125/150 %) |
 | Doble clic | Colapsa / expande la Tarjeta (nunca se pierde). En la Barra no hace nada |
-| Clic derecho | Menú: `Siempre visible`, `Vista ▸ Tarjeta \| Barra` (tilde en la activa), `Anclar sobre la barra de tareas` (sólo en Barra), `Colapsar / expandir` (deshabilitado en Barra), `Ocultar a la bandeja`, `Copiar resumen`, `Salir` |
+| Clic derecho | Menú: `Siempre visible`, `Vista ▸ Tarjeta \| Barra` (tilde en la activa), `Plan ▸ OpenCode Go \| Claude \| ChatGPT` (tilde en el plan activo), `Anclar sobre la barra de tareas` (sólo en Barra), `Colapsar / expandir` (deshabilitado en Barra), `Ocultar a la bandeja`, `Copiar resumen`, `Salir` |
+| Botón de plan (Tarjeta: arriba de **⇄**; Barra: a la izquierda de **⇄**, mismo estilo y tamaño 20–24 DIP) | Rota el plan **Go → Claude → ChatGPT → Go** (tooltip `Cambiar plan: Go → Claude → ChatGPT` + `Plan actual: …`). Cambia el bloque de límites (`PLAN GO` / `PLAN CLAUDE` / `PLAN CHATGPT`) y las filas/ventanas de ese plan en ambas vistas; persiste `plan` en `overlay.settings.json`. Un plan cuya consulta falla queda seleccionable con estado `sin datos` (`—` en las filas y `Plan Claude: sin datos` en el pie/tooltip), nunca desaparece. No inicia el arrastre |
 | Botón ⇄ (extremo derecho de la franja en Tarjeta y de la Barra) | Control visible para cambiar de vista al instante (`Cambiar a vista barra` en Tarjeta / `Cambiar a vista tarjeta` en Barra); persiste `view` en `overlay.settings.json`. No inicia el arrastre |
 | Icono en la bandeja | Doble clic muestra/oculta; menú con las mismas opciones |
-| Hover | Tooltip con el desglose de la sesión; en Sesión, Hoy y PLAN GO el tooltip explica de dónde sale cada dato. En cada columna/avatar de la tripulación: `Nombre · Rol — activo (trabajando hace X)` o `— en reposo · Última actividad: …`. En `7 agentes`: la tripulación fija (y otros perfiles activos, si los hay). En la Barra compacta: el barquito lleva `Modelo`, `Estado`, `Sesión`, `Hoy` y `Hermes hoy`; cada avatar su nombre/rol/estado; PLAN GO sus `%` con resets, `Trabajó durante X` y pasos/caché |
+| Hover | Tooltip con el desglose de la sesión; en Sesión, Hoy y el bloque de límites el tooltip explica de dónde sale cada dato y trae las ventanas con su reset (y `Plan de la cuenta: Free` para ChatGPT). En cada columna/avatar de la tripulación: `Nombre · Rol — activo (trabajando hace X) · modelo <short>` (si hay dato) o `— en reposo · Última actividad: …`. En `7 agentes`: la tripulación fija (y otros perfiles activos, si los hay). En la Tarjeta, debajo del modelo actual: pills de **modelos activos** (`claude-opus-5-5`, `deepseek-v4.1-flash`; máx. 2 + `+N`, completo y dueños en el tooltip). En la Barra compacta: el barquito lleva `Modelo`, `Modelos activos`, `Estado`, `Sesión`, `Hoy` y `Hermes hoy`; cada avatar su nombre/rol/estado/modelo; el bloque de límites sus `%` con resets, `Trabajó durante X` y pasos/caché |
 
 Si lo ocultaste (menú → "Ocultar a la bandeja"), volvé a mostrarlo con doble clic
 en el icono de la bandeja del sistema o abriendo `start-overlay.vbs`: el lanzador
@@ -131,6 +140,8 @@ segunda).
 | Gasto de Hermes hoy (tokens) y perfiles activos (fallback) | `hermes-spend.py` read-only sobre `%LOCALAPPDATA%\hermes\state.db` y `profiles\*\state.db`, cada 60 s |
 | Nombres de la tripulación activa | Escaneo de `mtime` de `profiles\<slug>\state.db-wal` (y `state.db`) de los 7 perfiles de la tripulación dentro de `overlay.ps1` cada ~1 s, sin spawn; ante cambio de `mtime` se valida read-only contra `sessions` (`hermes-spend.py --crew-activity`); el `active` del helper queda de fallback |
 | `Trabajó durante X` (leyenda de PLAN GO) y tooltips de rol/estado | `hermes-spend.py --crew-activity` (misma consulta read-only) agrega `leases` de `session_turn_leases` vigentes (`expires_at > ahora`) por perfil: `X = ahora − min(acquired_at)` de los perfiles activos; `lastDesc` trae `sessions.last_activity_description` para el tooltip. Si no hay tripulantes activos o lease vigente, la leyenda se oculta |
+| Límites de Claude y ChatGPT | `hermes.exe usage --json --provider anthropic` (Claude) y `--provider openai-codex` (ChatGPT), en segundo plano (sin bloquear la UI), cada ~120 s para el plan visible y cada ~10 min para los otros, timeout ~20 s; caché por plan. `hermes.exe` se resuelve una vez por ruta absoluta (`%LOCALAPPDATA%\hermes\hermes-agent\.hermes\bin\hermes.exe`, o `Get-Command`). Parseo robusto: si falla o no trae ventanas → ese plan muestra `sin datos` (`—`) y sigue seleccionable |
+| Modelos activos de la tripulación | `sessions.model` (y `coalesce(last_activity_at, started_at)`) de cada `profiles\<slug>\state.db`, read-only: `hermes-spend.py --crew-activity` agrega `models` en la misma validación por mtime y `hermes-spend.py --crew-models --active-window=3600` (cada ~60 s, segundo plano) da el fallback de la última hora. Se muestran los de los **perfiles activos ≤150 s**; si no hay activos, los de la **última hora**; deduplicados |
 
 `Sesión` y `Hoy` salen del **server local** de OpenCode. El uso que va por
 API (por ejemplo Hermes con `OPENCODE_GO_API_KEY` directo contra `opencode.ai`)
@@ -158,44 +169,117 @@ y queda el default `http://127.0.0.1:28894`.
 
 Coste: 1 request local cada 2 s (~50 ms), el de hoy cada 15 s y el de límites
 cada 60 s (~0.2 s). Solo se consulta `opencode.ai` si la fuente local no
-devolvió límites y hay credencial `opencode-go` o `OPENCODE_GO_API_KEY`.
+devolvió límites y hay credencial `opencode-go` o `OPENCODE_GO_API_KEY`. Los
+límites de Claude/ChatGPT se consultan con `hermes.exe` en segundo plano (una
+vez al arrancar por plan y después con las cadencias de arriba), nunca por tick;
+los modelos activos salen de la validación de `sessions` que ya existía (sin
+spawn nuevo por tick) más un `hermes-spend.py --crew-models` cada ~60 s.
 
-## Tema visual (BITÁCORA v3, 460 × 517–519 DIP)
+## Planes (OpenCode Go / Claude / ChatGPT) y modelos activos
+
+- **Selector de plan**: botón visible con ícono de capas (Tarjeta: **encima de
+  ⇄**, franja de 54 DIP; Barra: **al lado de ⇄**, 20×20 con el mismo estilo y
+  hover) y menú `Plan ▸ OpenCode Go | Claude | ChatGPT` con tilde en el activo.
+  Ambos llaman a la misma rutina `Set-Plan`; el botón rota
+  `Go → Claude → ChatGPT → Go` (tooltip `Cambiar plan: Go → Claude → ChatGPT` +
+  `Plan actual: …`). El plan se persiste en `overlay.settings.json` (`"plan"`).
+- **Bloque de límites según el plan**: título `PLAN GO` / `PLAN CLAUDE` /
+  `PLAN CHATGPT` (en la Barra, inicial `G`/`C`/`GPT` + tooltip con el título y
+  la fuente) y filas con las ventanas reales del plan:
+  - **Go**: `5 h` / `Semana` / `Mes` (como antes: `/api/experimental/usage/limits`
+    local, `rolling/weekly/monthly`).
+  - **Claude**: `Sesión` / `Semana` (`Current session` / `Current week` de
+    `hermes usage --json --provider anthropic`).
+  - **ChatGPT**: `Sesión` (+ `Semana` si la API la trae; hoy sólo `Session`) y
+    el nombre del plan (`Free`) en el tooltip (`Plan de la cuenta: Free`).
+  - Se toman hasta 3 ventanas (ordenadas sesión → semana → mes); las filas
+    sobrantes se colapsan (la Tarjeta ajusta su alto; la Barra centra
+    verticalmente 1–3 mini-filas). `%` y colores son los mismos de siempre:
+    Tarjeta menta/ámbar/coral (<70 / 70–89,9 / ≥90), Barra teal/verde/ámbar con
+    override ≥70 / ≥90. `limited` (pill `límite` / punto coral) = límite del
+    plan Go o `used_percent ≥ 100` en Claude/ChatGPT (por eso ChatGPT `Free` al
+    100 % muestra `límite`). Reset en tooltip (`HH:mm` / día / `dd/MM`).
+  - Si la consulta falla, marca `sin datos`: filas `—`, pie `Plan Claude: sin
+    datos` (y motivo en el tooltip), estado `sin datos` en `overlay.state.json`;
+    el plan **sigue seleccionable** (no desaparece de la rotación).
+- **Consulta de Claude/ChatGPT**: `hermes.exe usage --json --provider <p>` en un
+  `Process` asíncrono con `CreateNoWindow` (nunca bloquea la UI; 8–9 s típicos
+  en esta PC). Cadencia: **cada ~120 s el plan visible** y **cada ~600 s (10 min)
+  los otros**; además una consulta inicial de cada uno al arrancar. Timeout
+  ~20 s (se mata el proceso → `sin datos`). El parseo (`Convert-HermesUsageJson`)
+  tolera JSON inválido, salida vacía, `windows` vacío o `used_percent` no
+  numérico (→ `sin datos`), recorta a 0–100 y no guarda ni muestra credenciales.
+  Proveedores usados: `anthropic` para Claude (verificado; `claude-subscription-*`
+  puede responder "no usage endpoint" según configuración) y `openai-codex`
+  para ChatGPT. Para Go **no** se usa Hermes (da 401): sigue el endpoint local.
+- **Modelos activos**: `sessions.model` de la tripulación read-only. Si hay
+  perfiles activos (≤150 s, la misma validación de siempre), se listan sus
+  modelos; si no hay activos, los modelos de la última hora
+  (`--crew-models --active-window=3600`, caché ~60 s). Se deduplican por modelo
+  (se acumulan los perfiles que lo usan). En la **Tarjeta** van como pills
+  debajo del modelo actual: máx. 2 pills + `+N` con tooltip (modelo completo,
+  plan y dueños); en la **Barra** van en el tooltip del barquito (`Modelos
+  activos: …`); en el tooltip de cada avatar activo se agrega
+  `· modelo <short>`. El texto corto quita el prefijo de proveedor
+  (`proveedor/…`) y los sufijos de contexto (`[1m]`, `[...]`); el completo
+  queda en el tooltip.
+- **Mapa modelo → plan** (por **nombre** de modelo; `sessions.billing_provider`
+  puede estar mal etiquetado, p. ej. dice `opencode-go` para Opus):
+  | Nombre de modelo (sin proveedor ni `[...]`) | Plan |
+  |---|---|
+  | `claude-*`, `opus*`, `sonnet*`, `haiku*` (p. ej. `claude-opus-5-5`) | Claude |
+  | `gpt-*`, `codex*`, `chatgpt*`, `o1*`, `o3*`, `o4*` | ChatGPT |
+  | `deepseek*`, `kimi*`, `glm*`, `minimax*`, cualquier otro | OpenCode Go |
+- `overlay.state.json` agrega `plan` (`go|claude|chatgpt`), `planWindows`
+  (`[{label, percent}]` del plan activo; `percent` null sin datos) y
+  `activeModels` (array de nombres cortos). `-Demo` trae datos falsos para los 3
+  planes (Go 42/68/77, Claude 20/81, ChatGPT 100 `Free`) y 2 modelos
+  (`claude-opus-5-5` de Luffy y `deepseek-v4.1-flash`).
+
+## Tema visual (BITÁCORA v3, 460 × 514–566 DIP)
 
 El widget usa la **paleta Bitácora nocturna** (spec v3): card petróleo `#0F171F` al 97 %
 de opacidad con borde `#2B3947` (radio 20), acentos oro `#E8B44A`, verde menta
 `#3BD98B` para lo activo y coral `#FF6B6B` para límite/error, tipografía
 `Segoe UI`. Ancho fijo **460 px** (`Width="460"`), alto según contenido (medido
-**517–519 px** con el título; nunca supera 560). Entra completo en 1920×1080 al
+**514 px** con 1 fila de plan, **540 px** con 2 filas y **566 px** con las 3 filas
+de Go + pills de modelos; nunca supera 620). Entra completo en 1920×1080 al
 100/125/150 %; al arrancar se reacomoda dentro del área de trabajo si la
 posición guardada quedó fuera (barra de tareas, otro monitor).
 
-- **Franja de arrastre (28 px)**: grip centrado 34×4 y, arriba a la derecha, el
-  botón **⇄** 24×24 (`Cambiar a vista barra`; hover fondo `#3B4B5B` + icono
-  `#EBD5A4`). El botón no arrastra (`Handled` en `MouseLeftButtonDown`) y la
-  franja sigue siendo zona de arrastre. Es el control visible para cambiar de
-  vista; comparte rutina con el menú `Vista ▸ Tarjeta | Barra`.
+- **Franja de arrastre (54 px)**: grip centrado 34×4 y, a la derecha, dos
+  botones apilados 24×24 (mismo estilo, radio 7, hover fondo `#3B4B5B` + icono
+  `#EBD5A4`): arriba el **botón de plan** (ícono de capas,
+  `Cambiar plan: Go → Claude → ChatGPT` + `Plan actual: …`) y debajo el botón
+  **⇄** (`Cambiar a vista barra`). Ninguno arrastra (`Handled` en
+  `MouseLeftButtonDown`) y la franja sigue siendo zona de arrastre. El de plan
+  comparte rutina (`Set-Plan`) con el menú `Plan ▸ OpenCode Go | Claude | ChatGPT`.
 - **Cabecera**: barquito = **sticker real de Chaco** (`assets\barquito.png`, 44×44
   `Image` `Uniform`/`HighQuality`, con borde die-cut blanco y transparencia real;
-  ya no es vectorial), `BITÁCORA` 23 Bold oro y debajo `opencode/<modelo>` 13.
-  A la derecha el **pill de estado**
+  ya no es vectorial), `BITÁCORA` 23 Bold oro y debajo `opencode/<modelo>` 13;
+  debajo del modelo, las **pills de modelos activos** (máx. 2 + `+N`, borde
+  redondeado `#2F4152` sobre `#1C2631`, 10.5 `#AEBDCB`; tooltip con modelo
+  completo, plan y perfiles). A la derecha el **pill de estado**
   (32 px, radio 16): **`¡al abordaje!`** con ancla y pulso de opacidad + glow
   cuando trabaja OpenCode local o Hermes; **`en guardia`** (punto verde) en
   reposo; **`límite`** y **`sin conexión`** (punto coral) según `límite` del
-  plan Go o server local caído.
+  plan Go/server local o `used_percent ≥ 100` del plan Claude/ChatGPT activo.
 - **Panel SESIÓN | HOY**: recuadro con borde oro tenue `#8A6E3C` (radio 14) y
   divisor vertical; `SESIÓN` y `HOY` con valor grande (25 Bold) y costo
   (14, `$0.00` si es 0). Debajo de `SESIÓN`, el badge **`Hermes hoy: N tok`**
   con brújula (o `Hermes hoy: sin datos` en gris si el helper no respondió).
   Nunca se muestra el costo estimado de Hermes.
-- **PLAN GO**: rótulo + leyenda **`Trabajó durante X`** a la derecha (sólo si
-  hay tripulantes activos con lease de turno vigente en `session_turn_leases`;
-  formato `45s`, `1m 13s`, `1h 04m`; si no hay dato se oculta sin dejar hueco).
-  Tres filas `5 h` / `Semana` / `Mes` con barra de 232×8 (riel `#263441`),
+- **Bloque de límites del plan** (`PLAN GO` / `PLAN CLAUDE` / `PLAN CHATGPT`):
+  rótulo + leyenda **`Trabajó durante X`** a la derecha (sólo si hay tripulantes
+  activos con lease de turno vigente en `session_turn_leases`; formato `45s`,
+  `1m 13s`, `1h 04m`; si no hay dato se oculta sin dejar hueco). Filas según el
+  plan: Go `5 h` / `Semana` / `Mes`; Claude `Sesión` / `Semana`; ChatGPT
+  `Sesión` (+ `Semana` si la API la trae). Barra de 232×8 (riel `#263441`),
   relleno y `%` en menta (<70 %), ámbar (70–89,9 %) o coral (≥90 %), `%` con un
-  decimal si < 10 y entero si ≥ 10. A la derecha, ícono (reloj en `5 h`,
-  calendario en `Semana`/`Mes`) + próximo reset: `HH:mm` (`02:53`), día
-  (`dom`) o `dd/MM` (`30/12`); sin dato → `—` y se oculta el reset.
+  decimal si < 10 y entero si ≥ 10. A la derecha, ícono (reloj en `Sesión`/`5 h`,
+  calendario en `Semana`/`Mes`) + próximo reset: `HH:mm` (`02:53`), día (`dom`)
+  o `dd/MM` (`30/12`); sin dato → `—` y se oculta el reset. Las filas sobrantes
+  se colapsan (la Tarjeta ajusta su alto).
 - **TRIPULACIÓN**: rótulo + `7 agentes` fijo. **Tira fija de 7 columnas**
   (siempre las 7, en orden Luffy, Zoro, Nami, Usopp, Franky, Chopper, Robin):
   avatar real 34×34 (`avatars\<slug>.png`), aro superpuesto (verde 3 px + halo
@@ -207,7 +291,7 @@ posición guardada quedó fuera (barra de tareas, otro monitor).
   `sin datos de hoy` / `sin actividad local hoy`), y rosa de los vientos
   vectorial a la derecha.
 
-### Vista Barra (compacta, EN la barra de tareas de Windows, 560 × ~44 DIP, spec v4c)
+### Vista Barra (compacta, EN la barra de tareas de Windows, 600 × ~44 DIP, spec v4c)
 
 Segunda vista del mismo widget (`overlay.settings.json` → `"view": "bar"`).
 Conserva la estética v4h (glass azul/petróleo `LinearGradientBrush` 90°
@@ -216,11 +300,12 @@ oro/teal/verde/ámbar, barquito real y avatares reales) pero es **compacta y viv
 DENTRO de la barra de tareas**, apoyada sobre ella (Topmost por encima), en el
 **hueco libre a la izquierda de la bandeja**:
 
-- **Medidas**: ancho fijo **560 DIP** (≤ 600, objetivo 560–600); alto =
+- **Medidas**: ancho fijo **600 DIP** (máx. 600: se amplió de 560 para el botón
+  de plan y la inicial del plan); alto =
   **alto real de la barra de tareas − 4 DIP** (≈ 44 DIP con la barra de 48 de
   Windows 11 al 100 %), acotado a 40–60 y centrada verticalmente en la franja.
   Radio **11**, `SizeToContent=Manual`. En 1920 × 1080 al 100/125 % entra
-  completo (a 125 % son 700 × 55 px físicos, los mismos DIP).
+  completo (a 125 % son 750 × 55 px físicos, los mismos DIP).
 - **Detección de la barra de tareas** (monitor primario, sin APIs de Shell):
   `SystemParameters.PrimaryScreenWidth/Height` y `WorkArea` (DIP). Se considera
   barra inferior si `WorkArea` ocupa todo el ancho desde `Top≈0` y
@@ -228,11 +313,12 @@ DENTRO de la barra de tareas**, apoyada sobre ella (Topmost por encima), en el
   de tareas está oculta (auto-ocultar), arriba o de costado, la Barra **flota
   8 DIP arriba del WorkArea** (misma horizontal), como fallback.
 - **Posición**: `top = WorkArea.Bottom + (altoTaskbar − altoBarra)/2`;
-  `left = WorkArea.Right − 560 − margenBandeja`, con **`margenBandeja`**
+  `left = WorkArea.Right − 600 − margenBandeja`, con **`margenBandeja`**
   configurable (default **240 DIP**, número finito 0–1200, normalizado; deja
   libre el chevron/idioma/red/volumen/reloj de la bandeja). En una pantalla de
-  1920 al 100 % con barra de 48 DIP: ventana en **x 1120..1680, y 1034..1078**
-  (hueco entre el último icono anclado ~x 1065 y la bandeja ~x 1704).
+  1920 al 100 % con barra de 48 DIP: ventana en **x 1080..1680, y 1034..1078**
+  por defecto (hueco entre el último icono anclado ~x 1065 y la bandeja
+  ~x 1704; si `barLeft` quedó guardado en 1120 la ventana va de 1120 a 1720).
   `barAnchor=true` por defecto (ítem `Anclar sobre la barra de tareas`).
 - **Arrastre**: anclada se arrastra **sólo en horizontal**, se recuerda
   `barLeft` y el vertical vuelve a la franja de la barra de tareas; destildar
@@ -253,7 +339,7 @@ DENTRO de la barra de tareas**, apoyada sobre ella (Topmost por encima), en el
      `#F5B544` (`¡al abordaje!`), coral `#FF6B6B` (`límite`) o gris azulado
      `#8B9BAC` (`sin conexión`; el barquito además baja a opacidad 0.55). Sin
      texto `BITÁCORA` ni pill visible. Tooltip del barquito: `Modelo`,
-     `Estado`, `Sesión`, `Hoy` y `Hermes hoy`.
+     `Modelos activos`, `Estado`, `Sesión`, `Hoy` y `Hermes hoy`.
   2. **Tripulación**: 7 avatares en fila (celdas de 32×32, gap 4; imagen
      `avatars\<slug>.png` a **30 DIP** `HighQuality`), sin nombres visibles.
      **Activo** = aro verde `#3BD98B` de 2 DIP + punto verde de 8 DIP
@@ -263,33 +349,46 @@ DENTRO de la barra de tareas**, apoyada sobre ella (Topmost por encima), en el
      lógica de activos (≤5 s, sólo los 7, sin falsos activos; 0 activos = los 7
      atenuados con aro gris). Tooltip por avatar: `Nombre · Rol — activo
      (trabajando hace X)` / `— en reposo · Última actividad: …`.
-  3. **PLAN GO compacto**: 3 mini-filas apiladas de 13.5 DIP: label
-     `5h`/`Sem`/`Mes` 9.5 `#E3EBF3` (24 DIP), riel **90×4** radio 2 `#374E63`
-     con relleno proporcional `max(2, round(90 × min(pct,100)/100, 1))` (0 si
-     pct ≤ 0) y `%` **10 Bold** a la derecha (38 DIP). Colores: `5h` teal
-     (`#5CE6DA`/`#2DBCB1`), `Sem` verde (`#5AE39A`/`#24C371`), `Mes` ámbar
-     (`#F6B93F`/`#ECA92A`); override **70–89,9** → `%` `#F5B544` + relleno
-     `#ECA92A`; **≥90** → `%` `#FF7B7B` + relleno `#FF6B6B`; sin dato → `—`
-     `#F3F6FA` y sin relleno. `PLAN GO` no es texto visible: tooltip sobre las
-     filas con fuente, los 3 `%` + resets (`reinicia 02:53` / día / `30/12`),
-     error de Plan Go, `Trabajó durante X` y los pasos/caché de hoy.
-  4. **Botón ⇄** 20 × 20 radio 5 al extremo derecho (margen derecho 10): icono
-     `#E3BC6B` 14 DIP, hover fondo `#5E7690` + icono `#F2E0B6`, foco borde
-     `#EBD5A4` 2 DIP, tooltip `Cambiar a vista tarjeta`; no inicia el arrastre.
-     Alterna vía `Set-View`.
-- Mismos datos que la Tarjeta y `-Demo` (Sesión/Hoy en tooltips, PLAN GO,
-  Hermes hoy, activos ≤ 5 s, 7 fijos, estado global). Sin costo estimado, sin
-  `OpenCode` como título, sin emoji (anclas, punto y ⇄ son `Path`/`Ellipse`).
+  3. **Bloque de límites compacto** (`PLAN GO` / `PLAN CLAUDE` / `PLAN
+     CHATGPT`): inicial chica `G`/`C`/`GPT` 10 Bold `#E8B44A` a la izquierda y
+     1–3 mini-filas apiladas de 13.5 DIP centradas verticalmente (Go 3:
+     `5h`/`Sem`/`Mes`; Claude 2: `Ses`/`Sem`; ChatGPT 1: `Ses`; las filas
+     sobrantes se colapsan): label 9.5 `#E3EBF3` (24 DIP), riel **90×4** radio 2
+     `#374E63` con relleno proporcional `max(2, round(90 × min(pct,100)/100, 1))`
+     (0 si pct ≤ 0) y `%` **10 Bold** a la derecha (38 DIP). Colores: fila 0
+     teal (`#5CE6DA`/`#2DBCB1`), fila 1 verde (`#5AE39A`/`#24C371`), fila 2
+     ámbar (`#F6B93F`/`#ECA92A`); override **70–89,9** → `%` `#F5B544` +
+     relleno `#ECA92A`; **≥90** → `%` `#FF7B7B` + relleno `#FF6B6B`; sin dato →
+     `—` `#F3F6FA` y sin relleno. El título del plan va en el tooltip sobre las
+     filas junto con la fuente, las ventanas + resets (`reinicia 17:00` / día /
+     `dd/MM`), `Plan de la cuenta: Free` (ChatGPT), el error/`sin datos` del
+     plan, `Trabajó durante X` y los pasos/caché de hoy.
+  4. **Botón de plan** 20×20 (ícono de capas, radio 5, hover `#5E7690` + icono
+     `#F2E0B6`) a la izquierda del botón **⇄**; tooltip
+     `Cambiar plan: Go → Claude → ChatGPT` + `Plan actual: …`; rota con
+     `Toggle-Plan` → `Set-Plan`. Al extremo derecho, **Botón ⇄** 20 × 20 radio 5
+     (margen derecho 10): icono `#E3BC6B` 14 DIP, hover fondo `#5E7690` + icono
+     `#F2E0B6`, foco borde `#EBD5A4` 2 DIP, tooltip `Cambiar a vista tarjeta`;
+     ninguno inicia el arrastre.
+- Mismos datos que la Tarjeta y `-Demo` (Sesión/Hoy en tooltips, bloque de
+  límites del plan elegido, Hermes hoy, activos ≤ 5 s, 7 fijos, modelos activos
+  en el tooltip del barquito y en el de cada avatar, estado global). Sin costo
+  estimado, sin `OpenCode` como título, sin emoji (anclas, punto, capas y ⇄ son
+  `Path`/`Ellipse`).
 
-### Botón/menú de cambio de vista y settings
+### Botón/menú de cambio de vista, plan y settings
 
-`overlay.settings.json` guarda `"view": "card" | "bar"` (default `"card"`). El
+`overlay.settings.json` guarda `"view": "card" | "bar"` (default `"card"`) y
+`"plan": "go" | "claude" | "chatgpt"` (default `"go"`). El
 botón **⇄** visible en ambas vistas y el menú contextual `Vista ▸ Tarjeta |
 Barra` (tilde en la activa) llaman a la misma rutina `Set-View`: cambia el
-contenido y el tamaño al instante (Tarjeta `460 × alto`, Barra `560 × ~44`), aplica
+contenido y el tamaño al instante (Tarjeta `460 × alto`, Barra `600 × ~44`), aplica
 la posición de la vista destino y guarda `view` en el momento (no al cerrar);
 no recarga el timer ni los datos y `-Demo` sigue. El botón ⇄ no inicia el
-arrastre.
+arrastre. El **botón de plan** y el menú `Plan ▸ OpenCode Go | Claude |
+ChatGPT` (tilde en el activo) llaman a `Set-Plan`: redibuja el bloque de límites
+y las pills sin recargar nada, persiste `plan` al instante y, si el plan
+elegido todavía no tiene datos, dispara su consulta en segundo plano.
 
 ```jsonc
 {
@@ -299,7 +398,8 @@ arrastre.
   "cardLeft": 14, "cardTop": 513,
   "barLeft": null, "barTop": null,  // Barra: horizontal recordado (barLeft); barTop sólo si barAnchor=false
   "barAnchor": true,             // "Anclar sobre la barra de tareas"
-  "margenBandeja": 240           // DIP libres a la derecha de la Barra anclada (default 240, 0..1200)
+  "margenBandeja": 240,          // DIP libres a la derecha de la Barra anclada (default 240, 0..1200)
+  "plan": "go"                   // "go" | "claude" | "chatgpt" (default go)
 }
 ```
 
@@ -308,18 +408,20 @@ arrastre.
   números finitos (InvariantCulture; cualquier otro tipo/valor cae a su
   default; `margenBandeja` default 240, rango 0..1200); `topmost`, `collapsed` y
   `barAnchor` no booleanos caen a true/false/true; `view` distinto de `bar` cae
-  a `card`. JSON inválido no rompe el arranque (se usan los defaults).
+  a `card`; `plan` se pasa a minúsculas y cualquier valor que no sea exactamente
+  `go`, `claude` o `chatgpt` (bool, número, array, objeto, texto desconocido)
+  cae a `go`. JSON inválido no rompe el arranque (se usan los defaults).
 - **Posición por vista**: `cardLeft/cardTop` y `barLeft/barTop` se recuerdan por
   separado; al cambiar de vista cada una vuelve a su posición (clampeada al área
   de trabajo si quedó fuera). Migración: si `cardLeft/cardTop` no existen y hay
   `left/top`, se usan esos; al guardar se escriben siempre `left/top` = Tarjeta.
   **Migración v4c**: si el archivo no trae `margenBandeja` (settings de la
   Barra grande 1200×176), se descartan `barLeft/barTop` viejos y la Barra
-  vuelve a anclarse al hueco por defecto (`WorkArea.Right − 560 − margenBandeja`).
+  vuelve a anclarse al hueco por defecto (`WorkArea.Right − 600 − margenBandeja`).
 - **Anclar sobre la barra de tareas** (ítem del menú, checkable, habilitado sólo
   en vista Barra): con `barAnchor=true` la Barra se ubica dentro de la franja de
   la barra de tareas (centrada verticalmente, en el hueco a la izquierda de la
-  bandeja: `WorkArea.Right − 560 − margenBandeja`, o `barLeft` si se arrastró);
+  bandeja: `WorkArea.Right − 600 − margenBandeja`, o `barLeft` si se arrastró);
   el arrastre sólo cambia el horizontal y no desancla. Destildar congela la
   posición actual como manual (`barAnchor=false`) y permite moverla libremente
   (clampeada al WorkArea). Si la barra de tareas está oculta/arriba/de costado,
@@ -331,10 +433,12 @@ arrastre.
   taparla un instante (la barra de tareas activa y el menú Inicio son UI del
   sistema por encima de todo), y en ≤ ~2 s vuelve a quedar arriba al cerrar el
   menú o al volver el foco a una app.
-- **Copiar resumen** incluye los `%` de PLAN GO (`Go 5h: …  Semana: …  Mes: …`),
+- **Copiar resumen** incluye los `%` del plan activo (`PLAN CLAUDE: Sesión: 35%
+  Semana: 92%`, o `PLAN GO: …`), los modelos activos y la tripulación,
   también desde la Barra. Los tooltips de la Barra cubren los datos que no
-  entran (`Modelo`/`Estado`/`Sesión`/`Hoy`/`Hermes hoy` en el barquito, detalle
-  por avatar, resets/`Trabajó durante`/pasos y caché en PLAN GO).
+  entran (`Modelo`/`Modelos activos`/`Estado`/`Sesión`/`Hoy`/`Hermes hoy` en el
+  barquito, detalle y modelo por avatar, resets/`Trabajó durante`/pasos y caché
+  en el bloque de límites).
 
 ### Avatares (`avatars/`)
 
@@ -436,7 +540,7 @@ el tooltip de `7 agentes` (`además activos: …`). `hermesActiveNames` en
 `overlay.state.json` lista los slugs activos validados y es lo que se pinta;
 `hermesAgents` sigue siendo `active_agents` del gateway.
 
-La leyenda **`Trabajó durante X`** de PLAN GO sale de `session_turn_leases` de
+La leyenda **`Trabajó durante X`** del bloque de límites sale de `session_turn_leases` de
 los perfiles activos (`hermes-spend.py --crew-activity` agrega `leases`:
 `since = MIN(acquired_at)`, `until = MAX(expires_at)` de los leases vigentes
 `expires_at > ahora`, más `lastDesc` con `last_activity_description` para los
@@ -497,17 +601,23 @@ vigente queda en `workLegend` y el epoch en `workSince` de `overlay.state.json`.
   local de OpenCode y la API de límites de OpenCode. Las fuentes de Hermes son
   **locales**: `GET /api/status` de `127.0.0.1` (sin auth, sin cookies, sin
   token), `gateway_state.json` como fallback y los `state.db` en solo lectura.
-  Nada de Hermes sale de la máquina.
+  Para los límites de Claude/ChatGPT ejecuta `hermes.exe usage --json --provider
+  anthropic|openai-codex` (el mismo comando que `/usage` de Hermes): usa las
+  credenciales que Hermes ya tiene guardadas en el equipo, el widget no las lee,
+  no las guarda ni las muestra; solo lee el JSON de ventanas (`label`,
+  `used_percent`, `resets_at`, `plan`). Nada de Hermes sale de la máquina.
 - `hermes-spend.py` solo lee agregados numéricos y fechas de la tabla
-  `sessions` (tokens, costo, actividad), `session_turn_leases` (epochs
+  `sessions` (tokens, costo, actividad, `model`), `session_turn_leases` (epochs
   `acquired_at`/`expires_at` de los leases vigentes) y
   `sessions.last_activity_description` (texto de estado del turno); **no** lee
   contenido de mensajes ni prompts, no ejecuta escrituras y no usa la red. El
   escaneo vivo de nombres consulta el `mtime` (metadato) de `state.db` y
   `state.db-wal` y, solo cuando ese `mtime` cambia (o una revalidación acotada
   cada 30 s en los últimos 30 s de la ventana), pide read-only a
-  `hermes-spend.py` la fecha `last_activity_at` y el lease del perfil; no lee
-  contenido de mensajes ni escribe nada.
+  `hermes-spend.py` la fecha `last_activity_at`, el lease y el `model` del
+  perfil; el modo `--crew-models` (cada ~60 s, ventana 3600 s) solo lee
+  `sessions.model` y `last_activity_at` para el fallback de la última hora. No
+  lee contenido de mensajes ni escribe nada.
 
 ## Inicio automático con Windows
 
@@ -529,12 +639,12 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File autostart.ps1 -Remove
 | `overlay.ps1` | La app |
 | `assets\` | Emblema: sticker real de Chaco (Going Merry) con transparencia real y borde die-cut blanco, sin metadata: `barquito.png` 128×128 RGBA (Tarjeta 44×44) y `barquito@2x.png` 256×256 RGBA (Barra compacta 30×30); los carga `overlay.ps1` como `BitmapImage` congelado desde `$PSScriptRoot` (~121 KB) |
 | `avatars\` | Miniaturas circulares 128×128 (PNG RGBA, sin aro horneado) de los avatares reales de los perfiles Hermes + `generico.png` de fallback; las carga `overlay.ps1` desde su carpeta (~291 KB) |
-| `hermes-spend.py` | Helper read-only (Python stdlib) del gasto de Hermes de hoy y perfiles activos; lo invoca `overlay.ps1` cada ~60 s y, en `--crew-activity`, valida nombres/leases/último estado de turno |
+| `hermes-spend.py` | Helper read-only (Python stdlib) del gasto de Hermes de hoy y perfiles activos; lo invoca `overlay.ps1` cada ~60 s y, en `--crew-activity`, valida nombres/leases/último estado de turno y `models` (modelo por perfil); `--crew-models --active-window=3600` da los modelos de la última hora (fallback, cada ~60 s) |
 | `start-overlay.vbs` | Lanzador sin consola (muestra/expande si ya corre) |
 | `watch-opencode.vbs` | Lanzador en modo vigilante (aparece con OpenCode) |
 | `autostart.ps1` | Alta/baja del inicio automático |
-| `overlay.settings.json` | Posición y preferencias por vista (se crea solo, ignorado por Git): `left`/`top` (alias de la Tarjeta), `topmost`, `collapsed`, `opacity`, `view` (`card` \| `bar`), `cardLeft`/`cardTop`, `barLeft`/`barTop`, `barAnchor`, `margenBandeja` (DIP libres a la derecha de la Barra anclada, default 240) |
-| `overlay.state.json` | Estado para depuración (se crea solo, ignorado por Git): los 26 campos de siempre + `view`, `workLegend` (`Trabajó durante…` vigente) y `workSince` (epoch del lease activo más antiguo o `null`) |
+| `overlay.settings.json` | Posición y preferencias por vista (se crea solo, ignorado por Git): `left`/`top` (alias de la Tarjeta), `topmost`, `collapsed`, `opacity`, `view` (`card` \| `bar`), `cardLeft`/`cardTop`, `barLeft`/`barTop`, `barAnchor`, `margenBandeja` (DIP libres a la derecha de la Barra anclada, default 240), `plan` (`go` \| `claude` \| `chatgpt`, default `go`) |
+| `overlay.state.json` | Estado para depuración (se crea solo, ignorado por Git): los 29 campos de siempre (incluye `view`, `workLegend`, `workSince`) + `plan`, `planWindows` (`[{label, percent}]` del plan activo) y `activeModels` (nombres cortos de los modelos activos); sin credenciales |
 
 ## Problemas comunes
 
@@ -544,6 +654,22 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File autostart.ps1 -Remove
   el CLI está en PATH, o `/api/info` por HTTP) y relee `service.json` como
   máximo cada 15 s. Si el CLI no está en PATH, el subtítulo lo indica y se usa
   el sondeo HTTP.
+- **El bloque dice `Plan Claude: sin datos` o `Plan ChatGPT: sin datos`**: la
+  consulta `hermes.exe usage --json --provider anthropic|openai-codex` falló,
+  tardó más de ~20 s, devolvió JSON inesperado o no trajo ventanas. El pie y el
+  tooltip muestran el motivo (`salida vacía`, `JSON inválido`, `sin ventanas con
+  datos`, `timeout`, `hermes.exe no encontrado`, …). El plan sigue disponible y
+  se reintenta en la próxima cadencia (~120 s visible / ~10 min oculto) o al
+  volver a elegirlo. Probá el comando a mano:
+  `hermes usage --json --provider anthropic` (o `openai-codex`). Si tampoco
+  existe `%LOCALAPPDATA%\hermes\hermes-agent\.hermes\bin\hermes.exe`, el widget
+  no tiene con qué consultar (Go sigue funcionando con el server local).
+- **No aparecen los modelos activos o salen menos de los esperados**: se listan
+  los modelos de los perfiles activos (≤150 s) y, si no hay ninguno, los de la
+  última hora (caché de `--crew-models` ~60 s); los modelos se deduplican y se
+  toma el de la última sesión con `model` no vacío de cada perfil. Un perfil
+  inactivo hace más de una hora no aparece. En la Barra los modelos van en el
+  tooltip del barquito y en el de cada avatar activo.
 - **Los medidores Go quedan en "—"**: mirá el pie del widget y el tooltip de
   PLAN GO; ahí dice el motivo (`consultando`, `este workspace no tiene plan Go`,
   `sin credencial`, `credencial rechazada`, `sin conexión con opencode.ai` o

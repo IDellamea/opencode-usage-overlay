@@ -9,7 +9,7 @@
       + leyenda "Trabajó durante X" (leases de turno de la tripulación)
     - TRIPULACIÓN: tira fija de 7 avatares (● Activo / zZ Zzz)
     - dos vistas: Tarjeta 460 x ~517 (spec v3) y Barra COMPACTA EN la barra de
-      tareas de Windows (spec v4c, 560 x ~44 DIP: alto de la barra de tareas - 4,
+      tareas de Windows (spec v4c, 600 x ~44 DIP: alto de la barra de tareas - 4,
       en el hueco libre a la izquierda de la bandeja, Topmost reafirmado)
     - botón ⇄ visible en ambas vistas (y menú Vista ▸ Tarjeta | Barra); persiste
       "view" y la posición por vista; la Barra anclada arrastra sólo el horizontal
@@ -95,6 +95,7 @@ $script:Settings = [ordered]@{
   barTop    = $null
   barAnchor = $true
   margenBandeja = 240.0
+  plan      = 'go'
 }
 # D-1: número finito desde settings (InvariantCulture); cualquier otro tipo/valor -> $null
 function Get-SettingNumber($v) {
@@ -143,6 +144,12 @@ $script:Settings.margenBandeja = $mb
 if ($null -eq $script:Settings.cardLeft -and $null -ne $script:Settings.left) { $script:Settings.cardLeft = $script:Settings.left }
 if ($null -eq $script:Settings.cardTop  -and $null -ne $script:Settings.top)  { $script:Settings.cardTop  = $script:Settings.top }
 if ([string]$script:Settings.view -ne 'bar') { $script:Settings.view = 'card' }
+# plan elegido (selector Go/Claude/ChatGPT): se normaliza a minúsculas; cualquier otro tipo/valor -> 'go'
+$plRaw = $script:Settings.plan
+if (-not ($plRaw -is [string])) { $plRaw = 'go' }
+$plRaw = $plRaw.Trim().ToLowerInvariant()
+if (@('go', 'claude', 'chatgpt') -notcontains $plRaw) { $plRaw = 'go' }
+$script:Settings.plan = $plRaw
 
 function Save-Settings {
   try {
@@ -328,21 +335,32 @@ $xaml = @'
       <DropShadowEffect BlurRadius="30" ShadowDepth="0" Opacity="0.50" Color="#FF000000"/>
     </Border.Effect>
     <StackPanel>
-      <Border Height="28" CornerRadius="19,19,0,0" Background="#0B1218" BorderBrush="#22303C" BorderThickness="0,0,0,1">
+      <Border Height="54" CornerRadius="19,19,0,0" Background="#0B1218" BorderBrush="#22303C" BorderThickness="0,0,0,1">
         <Grid>
           <Border Width="34" Height="4" CornerRadius="2" Background="#3B4B5B" VerticalAlignment="Center" HorizontalAlignment="Center"/>
-          <Border x:Name="ViewSwitch" Width="24" Height="24" CornerRadius="7" Background="Transparent"
-                  HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,11,0"
-                  ToolTip="Cambiar a vista barra" Cursor="Hand">
-            <Viewbox Width="16" Height="16" HorizontalAlignment="Center" VerticalAlignment="Center">
-              <Canvas x:Name="ViewIconCanvas" Width="16" Height="16">
-                <Path Data="M 2.4,5.6 L 12.6,5.6" Stroke="#E3BC6B" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-                <Path Data="M 10.2,3.2 L 12.9,5.6 L 10.2,8.0" Stroke="#E3BC6B" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
-                <Path Data="M 13.6,10.4 L 3.4,10.4" Stroke="#E3BC6B" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-                <Path Data="M 5.8,8.0 L 3.1,10.4 L 5.8,12.8" Stroke="#E3BC6B" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
-              </Canvas>
-            </Viewbox>
-          </Border>
+          <StackPanel Orientation="Vertical" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,11,0">
+            <Border x:Name="PlanSwitch" Width="24" Height="24" CornerRadius="7" Background="Transparent"
+                    Margin="0,0,0,2" ToolTip="Cambiar plan: Go → Claude → ChatGPT" Cursor="Hand">
+              <Viewbox Width="15" Height="15" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <Canvas x:Name="PlanIconCanvas" Width="16" Height="16">
+                  <Path Data="M 8,2.4 L 13.3,5.2 L 8,8.0 L 2.7,5.2 Z" Stroke="#E3BC6B" StrokeThickness="1.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+                  <Path Data="M 2.7,8.1 L 8,10.9 L 13.3,8.1" Stroke="#E3BC6B" StrokeThickness="1.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+                  <Path Data="M 2.7,10.9 L 8,13.7 L 13.3,10.9" Stroke="#E3BC6B" StrokeThickness="1.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+                </Canvas>
+              </Viewbox>
+            </Border>
+            <Border x:Name="ViewSwitch" Width="24" Height="24" CornerRadius="7" Background="Transparent"
+                    ToolTip="Cambiar a vista barra" Cursor="Hand">
+              <Viewbox Width="16" Height="16" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <Canvas x:Name="ViewIconCanvas" Width="16" Height="16">
+                  <Path Data="M 2.4,5.6 L 12.6,5.6" Stroke="#E3BC6B" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                  <Path Data="M 10.2,3.2 L 12.9,5.6 L 10.2,8.0" Stroke="#E3BC6B" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+                  <Path Data="M 13.6,10.4 L 3.4,10.4" Stroke="#E3BC6B" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                  <Path Data="M 5.8,8.0 L 3.1,10.4 L 5.8,12.8" Stroke="#E3BC6B" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+                </Canvas>
+              </Viewbox>
+            </Border>
+          </StackPanel>
         </Grid>
       </Border>
       <StackPanel x:Name="Details" Margin="20,14,20,12">
@@ -356,6 +374,7 @@ $xaml = @'
           <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="10,0,10,0">
             <TextBlock x:Name="TitleText" Text="BITÁCORA" FontFamily="Segoe UI" FontSize="23" FontWeight="Bold" Foreground="#E8B44A" HorizontalAlignment="Left"/>
             <TextBlock x:Name="ModelText" Text="conectando…" FontFamily="Segoe UI" FontSize="13" Foreground="#AEBDCB" Margin="1,1,0,0" TextTrimming="CharacterEllipsis"/>
+            <WrapPanel x:Name="ActiveModelsPanel" Orientation="Horizontal" Margin="1,4,0,0" Visibility="Collapsed"/>
           </StackPanel>
           <Border x:Name="StatusPill" Grid.Column="2" CornerRadius="16" Height="32" Background="#18212A" BorderBrush="#5C6B7A" BorderThickness="1" VerticalAlignment="Center" Padding="12,0,14,0">
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
@@ -422,11 +441,11 @@ $xaml = @'
           <TextBlock x:Name="WorkLegend" Grid.Column="1" Text="" FontSize="12.5" Foreground="#AEBDCB" VerticalAlignment="Center" Visibility="Collapsed" ToolTip="Tiempo del turno activo más antiguo de la tripulación (lease de Hermes)"/>
         </Grid>
         <StackPanel x:Name="Meters" Margin="0,9,0,0">
-          <Grid Margin="0,0,0,9">
+          <Grid x:Name="MeterRow0" Margin="0,0,0,9">
             <Grid.ColumnDefinitions>
               <ColumnDefinition Width="58"/><ColumnDefinition Width="*"/><ColumnDefinition Width="52"/><ColumnDefinition Width="66"/>
             </Grid.ColumnDefinitions>
-            <TextBlock Text="5 h" FontSize="13" Foreground="#F3F6FA" VerticalAlignment="Center"/>
+            <TextBlock x:Name="MeterLbl0" Text="5 h" FontSize="13" Foreground="#F3F6FA" VerticalAlignment="Center"/>
             <Border x:Name="TrackRolling" Grid.Column="1" Height="8" CornerRadius="4" Background="#263441" VerticalAlignment="Center" Margin="0,0,10,0">
               <Border x:Name="BarRolling" Width="0" Height="8" CornerRadius="4" HorizontalAlignment="Left" Background="#3BD98B">
                 <Border.Effect><DropShadowEffect BlurRadius="7" ShadowDepth="0" Opacity="0.5" Color="#FF3BD98B"/></Border.Effect>
@@ -443,11 +462,11 @@ $xaml = @'
               <TextBlock x:Name="ResetRolling" Text="" FontSize="12" Foreground="#8B9BAC" VerticalAlignment="Center" Margin="5,0,0,0"/>
             </StackPanel>
           </Grid>
-          <Grid Margin="0,0,0,9">
+          <Grid x:Name="MeterRow1" Margin="0,0,0,9">
             <Grid.ColumnDefinitions>
               <ColumnDefinition Width="58"/><ColumnDefinition Width="*"/><ColumnDefinition Width="52"/><ColumnDefinition Width="66"/>
             </Grid.ColumnDefinitions>
-            <TextBlock Text="Semana" FontSize="13" Foreground="#F3F6FA" VerticalAlignment="Center"/>
+            <TextBlock x:Name="MeterLbl1" Text="Semana" FontSize="13" Foreground="#F3F6FA" VerticalAlignment="Center"/>
             <Border x:Name="TrackWeekly" Grid.Column="1" Height="8" CornerRadius="4" Background="#263441" VerticalAlignment="Center" Margin="0,0,10,0">
               <Border x:Name="BarWeekly" Width="0" Height="8" CornerRadius="4" HorizontalAlignment="Left" Background="#3BD98B">
                 <Border.Effect><DropShadowEffect BlurRadius="7" ShadowDepth="0" Opacity="0.5" Color="#FF3BD98B"/></Border.Effect>
@@ -465,11 +484,11 @@ $xaml = @'
               <TextBlock x:Name="ResetWeekly" Text="" FontSize="12" Foreground="#8B9BAC" VerticalAlignment="Center" Margin="5,0,0,0"/>
             </StackPanel>
           </Grid>
-          <Grid>
+          <Grid x:Name="MeterRow2">
             <Grid.ColumnDefinitions>
               <ColumnDefinition Width="58"/><ColumnDefinition Width="*"/><ColumnDefinition Width="52"/><ColumnDefinition Width="66"/>
             </Grid.ColumnDefinitions>
-            <TextBlock Text="Mes" FontSize="13" Foreground="#F3F6FA" VerticalAlignment="Center"/>
+            <TextBlock x:Name="MeterLbl2" Text="Mes" FontSize="13" Foreground="#F3F6FA" VerticalAlignment="Center"/>
             <Border x:Name="TrackMonthly" Grid.Column="1" Height="8" CornerRadius="4" Background="#263441" VerticalAlignment="Center" Margin="0,0,10,0">
               <Border x:Name="BarMonthly" Width="0" Height="8" CornerRadius="4" HorizontalAlignment="Left" Background="#3BD98B">
                 <Border.Effect><DropShadowEffect BlurRadius="7" ShadowDepth="0" Opacity="0.5" Color="#FF3BD98B"/></Border.Effect>
@@ -542,7 +561,7 @@ $xaml = @'
       </StackPanel>
     </StackPanel>
   </Border>
-  <Border x:Name="BarRoot" Width="560" Height="44" CornerRadius="11" BorderBrush="#738799" BorderThickness="1" Visibility="Collapsed">
+  <Border x:Name="BarRoot" Width="600" Height="44" CornerRadius="11" BorderBrush="#738799" BorderThickness="1" Visibility="Collapsed">
     <Border.Background>
       <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
         <GradientStop Color="#1B2C3F" Offset="0"/>
@@ -569,32 +588,37 @@ $xaml = @'
       <StackPanel x:Name="BarCrewRow" Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center"/>
       <Border Grid.Column="3" Width="1" Height="26" Background="#44586C" Margin="10,0,10,0" VerticalAlignment="Center"/>
       <Grid x:Name="BarPlan" Grid.Column="4" VerticalAlignment="Center" Background="Transparent">
-        <StackPanel VerticalAlignment="Center">
-          <Grid Height="13.5">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="Auto"/>
+          <ColumnDefinition Width="Auto"/>
+        </Grid.ColumnDefinitions>
+        <TextBlock x:Name="BarPlanInitial" Grid.Column="0" Text="G" FontFamily="Segoe UI" FontSize="10" FontWeight="Bold" Foreground="#E8B44A" VerticalAlignment="Center" Margin="0,0,6,0"/>
+        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+          <Grid x:Name="BarRow0" Height="13.5">
             <Grid.ColumnDefinitions>
               <ColumnDefinition Width="24"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
-            <TextBlock Text="5h" FontFamily="Segoe UI" FontSize="9.5" Foreground="#E3EBF3" VerticalAlignment="Center"/>
+            <TextBlock x:Name="BarLbl0" Text="5h" FontFamily="Segoe UI" FontSize="9.5" Foreground="#E3EBF3" VerticalAlignment="Center"/>
             <Border x:Name="BarTrack0" Grid.Column="1" Width="90" Height="4" CornerRadius="2" Background="#374E63" VerticalAlignment="Center" Margin="0,0,6,0">
               <Border x:Name="BarFill0" Width="0" Height="4" CornerRadius="2" HorizontalAlignment="Left" Background="#2DBCB1"/>
             </Border>
             <TextBlock x:Name="BarPct0" Grid.Column="2" Width="38" Text="—" FontFamily="Segoe UI" FontSize="10" FontWeight="Bold" Foreground="#5CE6DA" VerticalAlignment="Center" TextAlignment="Right"/>
           </Grid>
-          <Grid Height="13.5">
+          <Grid x:Name="BarRow1" Height="13.5">
             <Grid.ColumnDefinitions>
               <ColumnDefinition Width="24"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
-            <TextBlock Text="Sem" FontFamily="Segoe UI" FontSize="9.5" Foreground="#E3EBF3" VerticalAlignment="Center"/>
+            <TextBlock x:Name="BarLbl1" Text="Sem" FontFamily="Segoe UI" FontSize="9.5" Foreground="#E3EBF3" VerticalAlignment="Center"/>
             <Border x:Name="BarTrack1" Grid.Column="1" Width="90" Height="4" CornerRadius="2" Background="#374E63" VerticalAlignment="Center" Margin="0,0,6,0">
               <Border x:Name="BarFill1" Width="0" Height="4" CornerRadius="2" HorizontalAlignment="Left" Background="#24C371"/>
             </Border>
             <TextBlock x:Name="BarPct1" Grid.Column="2" Width="38" Text="—" FontFamily="Segoe UI" FontSize="10" FontWeight="Bold" Foreground="#5AE39A" VerticalAlignment="Center" TextAlignment="Right"/>
           </Grid>
-          <Grid Height="13.5">
+          <Grid x:Name="BarRow2" Height="13.5">
             <Grid.ColumnDefinitions>
               <ColumnDefinition Width="24"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
-            <TextBlock Text="Mes" FontFamily="Segoe UI" FontSize="9.5" Foreground="#E3EBF3" VerticalAlignment="Center"/>
+            <TextBlock x:Name="BarLbl2" Text="Mes" FontFamily="Segoe UI" FontSize="9.5" Foreground="#E3EBF3" VerticalAlignment="Center"/>
             <Border x:Name="BarTrack2" Grid.Column="1" Width="90" Height="4" CornerRadius="2" Background="#374E63" VerticalAlignment="Center" Margin="0,0,6,0">
               <Border x:Name="BarFill2" Width="0" Height="4" CornerRadius="2" HorizontalAlignment="Left" Background="#ECA92A"/>
             </Border>
@@ -603,16 +627,27 @@ $xaml = @'
         </StackPanel>
       </Grid>
       <Border Grid.Column="5" Width="1" Height="26" Background="#44586C" Margin="10,0,10,0" VerticalAlignment="Center"/>
-      <Border x:Name="BarViewSwitch" Grid.Column="7" Width="20" Height="20" CornerRadius="5" Background="Transparent" BorderThickness="0" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,10,0" ToolTip="Cambiar a vista tarjeta" Cursor="Hand">
-        <Viewbox Width="14" Height="14" HorizontalAlignment="Center" VerticalAlignment="Center">
-          <Canvas x:Name="BarViewIconCanvas" Width="16" Height="16">
-            <Path Data="M 2.4,5.6 L 12.6,5.6" Stroke="#E3BC6B" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
-            <Path Data="M 10.2,3.2 L 12.9,5.6 L 10.2,8.0" Stroke="#E3BC6B" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
-            <Path Data="M 13.6,10.4 L 3.4,10.4" Stroke="#E3BC6B" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
-            <Path Data="M 5.8,8.0 L 3.1,10.4 L 5.8,12.8" Stroke="#E3BC6B" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
-          </Canvas>
-        </Viewbox>
-      </Border>
+      <StackPanel Grid.Column="7" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="0,0,10,0">
+        <Border x:Name="BarPlanSwitch" Width="20" Height="20" CornerRadius="5" Background="Transparent" BorderThickness="0" Margin="0,0,2,0" VerticalAlignment="Center" ToolTip="Cambiar plan: Go → Claude → ChatGPT" Cursor="Hand">
+          <Viewbox Width="13" Height="13" HorizontalAlignment="Center" VerticalAlignment="Center">
+            <Canvas x:Name="BarPlanIconCanvas" Width="16" Height="16">
+              <Path Data="M 8,2.4 L 13.3,5.2 L 8,8.0 L 2.7,5.2 Z" Stroke="#E3BC6B" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+              <Path Data="M 2.7,8.1 L 8,10.9 L 13.3,8.1" Stroke="#E3BC6B" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+              <Path Data="M 2.7,10.9 L 8,13.7 L 13.3,10.9" Stroke="#E3BC6B" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+            </Canvas>
+          </Viewbox>
+        </Border>
+        <Border x:Name="BarViewSwitch" Width="20" Height="20" CornerRadius="5" Background="Transparent" BorderThickness="0" VerticalAlignment="Center" ToolTip="Cambiar a vista tarjeta" Cursor="Hand">
+          <Viewbox Width="14" Height="14" HorizontalAlignment="Center" VerticalAlignment="Center">
+            <Canvas x:Name="BarViewIconCanvas" Width="16" Height="16">
+              <Path Data="M 2.4,5.6 L 12.6,5.6" Stroke="#E3BC6B" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+              <Path Data="M 10.2,3.2 L 12.9,5.6 L 10.2,8.0" Stroke="#E3BC6B" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+              <Path Data="M 13.6,10.4 L 3.4,10.4" Stroke="#E3BC6B" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+              <Path Data="M 5.8,8.0 L 3.1,10.4 L 5.8,12.8" Stroke="#E3BC6B" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+            </Canvas>
+          </Viewbox>
+        </Border>
+      </StackPanel>
     </Grid>
   </Border>
   </Grid>
@@ -649,7 +684,7 @@ $CrewStrip       = $win.FindName('CrewStrip')
 $CrewGrid        = $win.FindName('CrewGrid')
 $Footnote        = $win.FindName('Footnote')
 
-# Vista Barra compacta (spec v4c, 560 x ~44 DIP dentro de la barra de tareas): elementos
+# Vista Barra compacta (spec v4c, 600 x ~44 DIP dentro de la barra de tareas): elementos
 $BarRoot           = $win.FindName('BarRoot')
 $BarEmblem         = $win.FindName('BarEmblem')
 $BarBrand          = $win.FindName('BarBrand')
@@ -658,6 +693,17 @@ $BarCrewRow        = $win.FindName('BarCrewRow')
 $BarPlan           = $win.FindName('BarPlan')
 $BarViewSwitch     = $win.FindName('BarViewSwitch')
 $BarViewIconCanvas = $win.FindName('BarViewIconCanvas')
+# Selector de plan (Go / Claude / ChatGPT) y modelos activos de la tripulación
+$PlanSwitch        = $win.FindName('PlanSwitch')
+$PlanIconCanvas    = $win.FindName('PlanIconCanvas')
+$BarPlanSwitch     = $win.FindName('BarPlanSwitch')
+$BarPlanIconCanvas = $win.FindName('BarPlanIconCanvas')
+$BarPlanInitial    = $win.FindName('BarPlanInitial')
+$ActiveModelsPanel = $win.FindName('ActiveModelsPanel')
+$script:MeterRows     = @($win.FindName('MeterRow0'), $win.FindName('MeterRow1'), $win.FindName('MeterRow2'))
+$script:MeterLabelEls = @($win.FindName('MeterLbl0'), $win.FindName('MeterLbl1'), $win.FindName('MeterLbl2'))
+$script:BarRows       = @($win.FindName('BarRow0'), $win.FindName('BarRow1'), $win.FindName('BarRow2'))
+$script:BarLabelEls   = @($win.FindName('BarLbl0'), $win.FindName('BarLbl1'), $win.FindName('BarLbl2'))
 $script:BarPcts   = @{ rolling = $win.FindName('BarPct0'); weekly = $win.FindName('BarPct1'); monthly = $win.FindName('BarPct2') }
 $script:BarFills  = @{ rolling = $win.FindName('BarFill0'); weekly = $win.FindName('BarFill1'); monthly = $win.FindName('BarFill2') }
 $script:BarTracks = @{ rolling = $win.FindName('BarTrack0'); weekly = $win.FindName('BarTrack1'); monthly = $win.FindName('BarTrack2') }
@@ -670,7 +716,7 @@ $script:StatusLabel = ''
 # Rótulos de fuente (mejora #3): qué mide cada bloque y qué NO incluye
 $tipSession = 'Sesiones registradas por el server local de OpenCode. El uso por API (p. ej. Hermes con OPENCODE_GO_API_KEY) no aparece acá.'
 $tipToday   = 'Acumulado del día en el server local de OpenCode (00:00 local -> ahora). El uso por API (p. ej. Hermes con OPENCODE_GO_API_KEY) no se incluye.'
-$tipGo      = 'Límites del plan Go (fuente: server local de OpenCode / API de Go).'
+$tipGo      = 'Límites del plan elegido. Go: server local de OpenCode / API de Go · Claude: hermes usage --json --provider anthropic · ChatGPT: hermes usage --json --provider openai-codex.'
 foreach ($el in @($LabelSession, $SessionTokens, $SessionCost)) { $el.ToolTip = $tipSession }
 foreach ($el in @($LabelToday, $TodayTokens, $TodayCost)) { $el.ToolTip = $tipToday }
 foreach ($el in @($GoTitle, $Meters)) { $el.ToolTip = $tipGo }
@@ -681,7 +727,7 @@ $script:Pcts   = @{ rolling = $win.FindName('PctRolling'); weekly = $win.FindNam
 $script:Resets = @{ rolling = $win.FindName('ResetRolling'); weekly = $win.FindName('ResetWeekly'); monthly = $win.FindName('ResetMonthly') }
 $script:ResetBoxes = @{ rolling = $win.FindName('ResetBoxRolling'); weekly = $win.FindName('ResetBoxWeekly'); monthly = $win.FindName('ResetBoxMonthly') }
 
-# Vistas: Tarjeta (460x519, spec v3) | Barra compacta en la barra de tareas (560x~44, spec v4c).
+# Vistas: Tarjeta (460x519, spec v3) | Barra compacta en la barra de tareas (600x~44, spec v4c).
 # Única rutina de cambio: Set-View (la llaman el botón ⇄ de cada vista y el menú "Vista").
 $script:BarViewAvailable = $true
 $script:View = if ([string]$script:Settings.view -eq 'bar') { 'bar' } else { 'card' }
@@ -778,6 +824,14 @@ $script:CrewSlugs = @('luffy-orquestador', 'zoro-dev', 'nami-producto', 'usopp-u
 # Validacion contra sessions: el mtime solo dispara la consulta; el nombre solo se publica
 # si MAX(coalesce(last_activity_at, started_at)) cae dentro de la ventana activa (150 s).
 $script:HermesCrewLast       = @{}   # slug -> @{ sig; last; ok; fails; at }
+$script:HermesCrewModel      = @{}   # slug -> sessions.model de la ultima validacion (--crew-activity)
+$script:HermesModelMap       = @{}   # slug -> @{ model; last } de --crew-models (ultima hora, fallback)
+$script:HermesModelsProc     = $null
+$script:HermesModelsStarted  = [DateTime]::MinValue
+$script:HermesLastModelsTry  = [DateTime]::MinValue
+$script:HermesModelsEveryS   = 60
+$script:ActiveModels         = @()
+$script:ActiveModelsSig      = ''
 $script:HermesCrewSigs       = @{}   # slug -> sig de mtime que se esta validando
 $script:HermesCrewProc       = $null
 $script:HermesCrewProcTargets = @{}  # slug -> sig de mtime consultado
@@ -924,42 +978,37 @@ function Update-Footnote {
   }
 }
 function Update-BarPlanTip {
-  # Tooltip del bloque PLAN GO de la Barra compacta (spec v4c): resets, "Trabajó durante X" y pasos/caché
-  $lbl = @{ rolling = '5 h'; weekly = 'Sem'; monthly = 'Mes' }
-  $parts = @()
-  foreach ($k in @('rolling', 'weekly', 'monthly')) {
-    $m = $null
-    if ($null -ne $script:Go) { $m = $script:Go[$k] }
-    if ($null -eq $m) { $parts += "$($lbl[$k]): —"; continue }
-    $pct = [double]$m.percent
-    $txt = Fmt-Pct $pct
-    $rst = Fmt-Reset $m.resetsAt $k
-    if ($rst) { $parts += "$($lbl[$k]): $txt (reinicia $rst)" } else { $parts += "$($lbl[$k]): $txt" }
-  }
-  $tip = $tipGo + [Environment]::NewLine + ($parts -join ' · ')
-  if ($script:GoShortLong) { $tip = $tip + [Environment]::NewLine + $script:GoShortLong }
+  # Tooltip del bloque de límites de la Barra compacta (PLAN GO / PLAN CLAUDE / PLAN CHATGPT):
+  # ventanas reales del plan elegido con resets, "Trabajó durante X" y pasos/caché
+  $tip = ((Get-PlanTipLines) -join [Environment]::NewLine)
   if ($script:HermesWorkLegendText) { $tip = $tip + [Environment]::NewLine + $script:HermesWorkLegendText }
   $tn = [string]$script:TodayNote
   if ($tn -and $tn.Trim()) { $tip = $tip + [Environment]::NewLine + $tn.Replace(' hoy ·', ' ·') }
   $BarPlan.ToolTip = $tip
+  if ($BarPlanInitial) { $BarPlanInitial.ToolTip = $tip }
   foreach ($k in @('rolling', 'weekly', 'monthly')) {
     if ($script:BarPcts[$k])   { $script:BarPcts[$k].ToolTip = $tip }
     if ($script:BarTracks[$k]) { $script:BarTracks[$k].ToolTip = $tip }
     if ($script:BarFills[$k])  { $script:BarFills[$k].ToolTip = $tip }
   }
+  foreach ($el in @($script:BarRows)) { if ($null -ne $el) { $el.ToolTip = $tip } }
+  foreach ($el in @($script:BarLabelEls)) { if ($null -ne $el) { $el.ToolTip = $tip } }
 }
 function Update-BarBrandTip {
   # Tooltip del barquito en la Barra compacta: modelo, estado, Sesión / Hoy y Hermes hoy
   $h = if ($script:HermesText) { [string]$script:HermesText } else { 'Hermes hoy: sin datos' }
   $model = if ($script:ModelFull) { [string]$script:ModelFull } else { 'sin datos' }
   $st = if ($script:StatusLabel) { [string]$script:StatusLabel } else { '—' }
-  $tip = @(
-    "Modelo: $model",
+  $lines = @("Modelo: $model")
+  $am = Get-ActiveModelsTipText
+  if ($am) { $lines += "Modelos activos: $am" }
+  $lines += @(
     "Estado: $st",
     "Sesión: $($SessionTokens.Text) ($($SessionCost.Text))",
     "Hoy: $($TodayTokens.Text) ($($TodayCost.Text))",
     $h
-  ) -join [Environment]::NewLine
+  )
+  $tip = $lines -join [Environment]::NewLine
   $BarBrand.ToolTip = $tip
   $BarEmblem.ToolTip = $tip
   $BarStatusDot.ToolTip = $tip
@@ -970,10 +1019,11 @@ function Set-BarToolTipPlacement {
   # el popup deja de superponerse con la Barra, así la reafirmación Topmost cada 2 s
   # (Set-BarTopmost) ya no lo tapa. ShowDuration 15 s: queda visible mientras el mouse siga
   # encima del bloque (tiempo suficiente para leerlo, >=5 s). La Tarjeta no se toca.
-  $els = @($BarBrand, $BarEmblem, $BarStatusDot, $BarPlan, $BarViewSwitch, $BarCrewRow,
+  $els = @($BarBrand, $BarEmblem, $BarStatusDot, $BarPlan, $BarPlanInitial, $BarPlanSwitch, $BarViewSwitch, $BarCrewRow,
            $script:BarPcts['rolling'], $script:BarPcts['weekly'], $script:BarPcts['monthly'],
            $script:BarTracks['rolling'], $script:BarTracks['weekly'], $script:BarTracks['monthly'],
            $script:BarFills['rolling'], $script:BarFills['weekly'], $script:BarFills['monthly'])
+  $els += @($script:BarRows) + @($script:BarLabelEls)
   foreach ($c in @($script:BarCrewCells)) { $els += @($c.cell, $c.img, $c.dot) }
   foreach ($el in $els) {
     if ($null -eq $el) { continue }
@@ -989,15 +1039,585 @@ function Set-BarToolTipPlacement {
     } catch { }
   }
 }
-function Update-GoUi {
-  $t = Get-GoStateTexts
-  if ($script:GoState -eq 'ok') {
-    $script:GoShort = ''; $script:GoShortLong = ''
-  } else {
-    $script:GoShort = [string]$t[0]; $script:GoShortLong = [string]$t[1]
+# ---------------------------------------------------------------- planes (OpenCode Go / Claude / ChatGPT)
+# Selector de plan: botón (arriba de ⇄ en la Tarjeta, al lado de ⇄ en la Barra) y menú "Plan".
+# Límites: Go = server local de OpenCode / API de Go (como siempre); Claude = `hermes usage --json
+# --provider anthropic`; ChatGPT = `hermes usage --json --provider openai-codex`. Los dos últimos
+# corren en segundo plano (Process asíncrono, sin bloquear la UI), con caché: plan visible cada
+# ~120 s, el oculto cada ~10 min (se consulta una vez al arrancar y ante timeout ~20 s -> "sin datos").
+$script:PlanOrder     = @('go', 'claude', 'chatgpt')
+$script:PlanNames     = @{ go = 'OpenCode Go'; claude = 'Claude'; chatgpt = 'ChatGPT' }
+$script:PlanTitles    = @{ go = 'PLAN GO'; claude = 'PLAN CLAUDE'; chatgpt = 'PLAN CHATGPT' }
+$script:PlanInitials  = @{ go = 'G'; claude = 'C'; chatgpt = 'GPT' }
+$script:PlanProviders = @{ claude = 'anthropic'; chatgpt = 'openai-codex' }
+$script:PlanKinds     = @('rolling', 'weekly', 'monthly')
+$script:PlanVisibleEveryS = 120
+$script:PlanHiddenEveryS  = 600
+$script:PlanTimeoutS      = 20
+$script:Plan = [string]$script:Settings.plan
+if ($script:PlanOrder -notcontains $script:Plan) { $script:Plan = 'go' }
+$script:PlanRows  = @()
+$script:PlanState = 'nodata'
+$script:PlanName  = ''
+$script:HermesUsage = @{
+  claude  = @{ state = 'idle'; windows = @(); planName = ''; msg = ''; lastTry = [DateTime]::MinValue; lastOk = [DateTime]::MinValue; proc = $null; started = [DateTime]::MinValue }
+  chatgpt = @{ state = 'idle'; windows = @(); planName = ''; msg = ''; lastTry = [DateTime]::MinValue; lastOk = [DateTime]::MinValue; proc = $null; started = [DateTime]::MinValue }
+}
+$script:HermesExe = $null
+$script:HermesExeChecked = $false
+
+function Find-HermesExe {
+  # Ruta absoluta de hermes.exe (una sola vez): %LOCALAPPDATA%\hermes\hermes-agent\.hermes\bin\hermes.exe,
+  # o Get-Command como fallback. Nunca se ejecuta nada de acá sin ruta absoluta resuelta.
+  if ($script:HermesExeChecked) { return $script:HermesExe }
+  $script:HermesExeChecked = $true
+  try {
+    $cand = Join-Path $env:LOCALAPPDATA 'hermes\hermes-agent\.hermes\bin\hermes.exe'
+    if (Test-Path -LiteralPath $cand) { $script:HermesExe = $cand; return $script:HermesExe }
+    $cmd = Get-Command hermes.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($cmd -and $cmd.Source) { $script:HermesExe = [string]$cmd.Source }
+  } catch { }
+  return $script:HermesExe
+}
+
+# --- modelos -> plan (por NOMBRE de modelo; billing_provider puede estar mal etiquetado) ---------
+#   claude-*/opus/sonnet/haiku        -> Claude
+#   gpt-*/codex/chatgpt/o1/o3/o4      -> ChatGPT
+#   deepseek/kimi/glm/minimax/...     -> OpenCode Go
+function Get-ModelPlan([string]$model) {
+  $m = ([string]$model).Trim().ToLowerInvariant()
+  if (-not $m) { return 'go' }
+  $i = $m.LastIndexOf('/')
+  if ($i -ge 0 -and $i -lt ($m.Length - 1)) { $m = $m.Substring($i + 1) }
+  $m = [regex]::Replace($m, '\[[^\]]*\]', '')
+  if ($m -match '^(claude|opus|sonnet|haiku)([-_.]|$)' -or $m -match '-(claude|opus|sonnet|haiku)([-_.]|$)') { return 'claude' }
+  if ($m -match '^(gpt|chatgpt|codex|o1|o3|o4)([-_.]|$)' -or $m -match '-(gpt|chatgpt|codex)([-_.]|$)') { return 'chatgpt' }
+  return 'go'
+}
+function Get-ModelClean([string]$model) {
+  $m = [string]$model
+  if (-not $m) { return '' }
+  $m = [regex]::Replace($m, '[^\x20-\x7E]', '').Trim()
+  if ($m.Length -gt 80) { $m = $m.Substring(0, 80) }
+  return $m
+}
+function Get-ModelShort([string]$model) {
+  # texto corto para pills: sin prefijo de proveedor (proveedor/...), sin sufijos de contexto ([1m] etc.)
+  $m = (Get-ModelClean $model).ToLowerInvariant()
+  if (-not $m) { return '' }
+  $i = $m.LastIndexOf('/')
+  if ($i -ge 0 -and $i -lt ($m.Length - 1)) { $m = $m.Substring($i + 1) }
+  $m = [regex]::Replace($m, '\[[^\]]*\]', '')
+  $m = [regex]::Replace($m, '[^a-z0-9._:+@-]', '')
+  if ($m.Length -gt 32) { $m = $m.Substring(0, 32) }
+  return $m
+}
+
+function Get-PlanRowDefs {
+  # filas por defecto del plan elegido (para placeholders "—" y estado "sin datos")
+  switch ($script:Plan) {
+    'claude' {
+      return @(
+        @{ labelLong = 'Sesión'; labelShort = 'Ses'; kind = 'rolling'; meter = $null },
+        @{ labelLong = 'Semana'; labelShort = 'Sem'; kind = 'weekly';  meter = $null }
+      )
+    }
+    'chatgpt' {
+      return @(
+        @{ labelLong = 'Sesión'; labelShort = 'Ses'; kind = 'rolling'; meter = $null }
+      )
+    }
+    default {
+      return @(
+        @{ labelLong = '5 h';    labelShort = '5h';  kind = 'rolling'; meter = $null },
+        @{ labelLong = 'Semana'; labelShort = 'Sem'; kind = 'weekly';  meter = $null },
+        @{ labelLong = 'Mes';    labelShort = 'Mes'; kind = 'monthly'; meter = $null }
+      )
+    }
   }
-  $goTip = $tipGo
-  if ($script:GoShortLong) { $goTip = $tipGo + [Environment]::NewLine + $script:GoShortLong }
+}
+
+function Get-PlanView {
+  # Vista lógica del plan activo: estado + filas (labelLong/labelShort/kind/meter)
+  $p = $script:Plan
+  if ($p -eq 'go') {
+    if ($script:GoState -eq 'ok' -and $null -ne $script:Go) {
+      $rows = @(
+        @{ labelLong = '5 h';    labelShort = '5h';  kind = 'rolling'; meter = $script:Go.rolling },
+        @{ labelLong = 'Semana'; labelShort = 'Sem'; kind = 'weekly';  meter = $script:Go.weekly },
+        @{ labelLong = 'Mes';    labelShort = 'Mes'; kind = 'monthly'; meter = $script:Go.monthly }
+      )
+      return @{ state = 'ok'; rows = $rows; planName = ''; msg = '' }
+    }
+    return @{ state = 'nodata'; rows = @(Get-PlanRowDefs); planName = ''; msg = '' }
+  }
+  $u = $script:HermesUsage[$p]
+  if ($null -ne $u -and $u.state -eq 'ok' -and @($u.windows).Count -gt 0) {
+    $rows = @()
+    foreach ($w in @($u.windows)) {
+      if ($rows.Count -ge 3) { break }
+      $rows += @{ labelLong = [string]$w.labelLong; labelShort = [string]$w.labelShort; kind = [string]$w.kind; meter = $w }
+    }
+    return @{ state = 'ok'; rows = $rows; planName = [string]$u.planName; msg = '' }
+  }
+  $rows = @(Get-PlanRowDefs)
+  $st = if ($null -ne $u) { [string]$u.state } else { 'idle' }
+  if ($st -ne 'loading' -and $st -ne 'idle') { $st = 'nodata' }
+  $msg = if ($null -ne $u) { [string]$u.msg } else { '' }
+  return @{ state = $st; rows = $rows; planName = ''; msg = $msg }
+}
+
+function Get-PlanTipLines {
+  # Líneas del tooltip del bloque de límites: plan + fuente, ventanas reales con reset, plan de cuenta
+  $p = $script:Plan
+  $name = [string]$script:PlanNames[$p]
+  $prov = [string]$script:PlanProviders[$p]
+  $src = if ($p -eq 'go') { 'server local de OpenCode / API de Go' } else { "hermes usage --json --provider $prov" }
+  $lines = @("Límites del plan $name · fuente: $src")
+  $rows = @($script:PlanRows)
+  if ($rows.Count -eq 0) { $rows = @(Get-PlanRowDefs) }
+  foreach ($r in $rows) {
+    $lbl = [string]$r.labelLong
+    $m = $r.meter
+    if ($null -eq $m) { $lines += "${lbl}: —"; continue }
+    $pct = 0.0
+    try { $pct = [double]$m.percent } catch { $pct = 0.0 }
+    $txt = Fmt-Pct $pct
+    $rst = ''
+    if ($null -ne $m.resetsAt) {
+      try { $rst = Fmt-Reset ([string]$m.resetsAt) ([string]$r.kind) } catch { $rst = '' }
+    }
+    if ($rst) { $lines += "${lbl}: $txt (reinicia $rst)" } else { $lines += "${lbl}: $txt" }
+  }
+  if ($p -ne 'go' -and $script:PlanState -eq 'ok' -and $script:PlanName) { $lines += "Plan de la cuenta: $($script:PlanName)" }
+  if ($script:GoShortLong) { $lines += $script:GoShortLong }
+  return $lines
+}
+
+function Convert-HermesUsageJson([string]$txt) {
+  # Parsea `hermes usage --json` de forma robusta: ventanas de 1..3 filas con label/used_percent/resets_at.
+  # Cualquier falla devuelve ok=$false ("sin datos").
+  $res = @{ ok = $false; windows = @(); planName = ''; msg = '' }
+  if (-not $txt -or -not $txt.Trim()) { $res.msg = 'salida vacía'; return $res }
+  $obj = $null
+  try { $obj = ($txt.Trim() | ConvertFrom-Json) } catch { $res.msg = 'JSON inválido'; return $res }
+  if ($null -eq $obj -or -not ($obj.PSObject.Properties.Name -contains 'windows')) { $res.msg = 'sin ventanas'; return $res }
+  $planName = ''
+  if (($obj.PSObject.Properties.Name -contains 'plan') -and $null -ne $obj.plan) {
+    $planName = [regex]::Replace(([string]$obj.plan).Trim(), '[^\x20-\x7E]', '')
+    if ($planName.Length -gt 24) { $planName = $planName.Substring(0, 24) }
+  }
+  $raw = @()
+  $idx = 0
+  foreach ($w in @($obj.windows)) {
+    if ($null -eq $w) { continue }
+    $lbl = ''
+    if (($w.PSObject.Properties.Name -contains 'label') -and $null -ne $w.label) { $lbl = [string]$w.label }
+    $lblLow = $lbl.Trim().ToLowerInvariant()
+    $pct = $null
+    if (($w.PSObject.Properties.Name -contains 'used_percent') -and $null -ne $w.used_percent) {
+      $d = [double]::NaN
+      if ($w.used_percent -is [string]) {
+        $tmp = 0.0
+        if ([double]::TryParse($w.used_percent, [System.Globalization.NumberStyles]::Float, $inv, [ref]$tmp)) { $d = $tmp }
+      } else {
+        try { $d = [double]$w.used_percent } catch { $d = [double]::NaN }
+      }
+      if (-not [double]::IsNaN($d) -and -not [double]::IsInfinity($d)) { $pct = $d }
+    }
+    if ($null -eq $pct) { continue }
+    $iso = $null
+    if (($w.PSObject.Properties.Name -contains 'resets_at') -and $w.resets_at) {
+      try { $iso = ([DateTimeOffset]::Parse(([string]$w.resets_at), $inv)).ToString('o') } catch { $iso = $null }
+    }
+    $rank = 3; $short = 'Vent'; $long = 'Ventana'
+    if ($lblLow -match 'session') { $rank = 0; $short = 'Ses'; $long = 'Sesión' }
+    elseif ($lblLow -match 'week') { $rank = 1; $short = 'Sem'; $long = 'Semana' }
+    elseif ($lblLow -match 'month') { $rank = 2; $short = 'Mes'; $long = 'Mes' }
+    else {
+      $clean = ([regex]::Replace($lbl, '[^\x20-\x7E]', '')).Trim()
+      if ($clean) {
+        $short = $clean.Substring(0, [Math]::Min(4, $clean.Length))
+        $long = if ($clean.Length -gt 14) { $clean.Substring(0, 14) } else { $clean }
+      }
+    }
+    $raw += @{ rank = $rank; idx = $idx; labelLong = $long; labelShort = $short; percent = $pct; iso = $iso }
+    $idx++
+  }
+  if ($raw.Count -lt 1) { $res.msg = 'sin ventanas con datos'; return $res }
+  $sorted = @($raw | Sort-Object @{ Expression = { $_['rank'] } }, @{ Expression = { $_['idx'] } })
+  $wins = @()
+  for ($i = 0; $i -lt $sorted.Count -and $i -lt 3; $i++) {
+    $it = $sorted[$i]
+    $pct = [double]$it['percent']
+    if ($pct -lt 0) { $pct = 0 } elseif ($pct -gt 100) { $pct = 100 }
+    $wins += @{
+      labelLong = [string]$it['labelLong']; labelShort = [string]$it['labelShort']
+      kind = [string]$script:PlanKinds[$i]; percent = $pct; limited = ($pct -ge 100.0); resetsAt = $it['iso']
+    }
+  }
+  $res.ok = $true; $res.windows = $wins; $res.planName = $planName; $res.msg = ''
+  return $res
+}
+
+function Start-PlanUsage([string]$plan) {
+  # Lanza `hermes.exe usage --json --provider <p>` en segundo plano (nunca bloquea la UI).
+  if ($Demo) { return }
+  if ($plan -ne 'claude' -and $plan -ne 'chatgpt') { return }
+  $u = $script:HermesUsage[$plan]
+  if ($null -eq $u) { return }
+  if ($null -ne $u.proc) { return }
+  $u.lastTry = Get-Date
+  $exe = Find-HermesExe
+  if (-not $exe) {
+    $u.state = 'nodata'; $u.windows = @(); $u.msg = 'hermes.exe no encontrado'
+    return
+  }
+  $prov = [string]$script:PlanProviders[$plan]
+  try {
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName = $exe
+    $psi.Arguments = "usage --json --provider $prov"
+    $psi.UseShellExecute = $false
+    $psi.CreateNoWindow = $true
+    $psi.RedirectStandardOutput = $true
+    $psi.RedirectStandardError = $true
+    $psi.WorkingDirectory = $PSScriptRoot
+    $u.proc = [System.Diagnostics.Process]::Start($psi)
+    $u.started = Get-Date
+    $u.state = 'loading'
+  } catch {
+    $u.proc = $null
+    $u.state = 'nodata'; $u.windows = @(); $u.msg = 'no se pudo lanzar hermes.exe'
+  }
+}
+
+function Stop-PlanProc($u, [bool]$kill) {
+  $p = $u.proc
+  $u.proc = $null
+  if ($null -eq $p) { return }
+  if ($kill) { try { if (-not $p.HasExited) { $p.Kill() } } catch { } }
+  try { $p.Dispose() } catch { }
+}
+
+function Check-PlanUsage {
+  # Recolecta los procesos de hermes usage (timeout ~20 s). No bloquea: solo lee si ya terminó.
+  foreach ($plan in @('claude', 'chatgpt')) {
+    $u = $script:HermesUsage[$plan]
+    if ($null -eq $u -or $null -eq $u.proc) { continue }
+    $p = $u.proc
+    $exited = $false
+    try { $exited = $p.HasExited } catch { $exited = $false }
+    if (-not $exited) {
+      if (((Get-Date) - $u.started).TotalSeconds -gt $script:PlanTimeoutS) {
+        Stop-PlanProc $u $true
+        $u.state = 'nodata'; $u.windows = @(); $u.msg = 'timeout'
+        if ($script:Plan -eq $plan) { Apply-Go }
+      }
+      continue
+    }
+    $txt = ''
+    try { $txt = $p.StandardOutput.ReadToEnd() } catch { $txt = '' }
+    try { [void]$p.StandardError.ReadToEnd() } catch { }
+    try { $p.Dispose() } catch { }
+    $u.proc = $null
+    $parsed = Convert-HermesUsageJson $txt
+    if ($parsed.ok) {
+      $u.state = 'ok'; $u.windows = @($parsed.windows); $u.planName = [string]$parsed.planName; $u.msg = ''
+      $u.lastOk = Get-Date
+    } else {
+      $u.state = 'nodata'; $u.windows = @(); $u.msg = [string]$parsed.msg
+    }
+    if ($script:Plan -eq $plan) {
+      Apply-Go
+      try {
+        $win.Dispatcher.BeginInvoke([Action]{ try { Apply-Go } catch { } }, [Windows.Threading.DispatcherPriority]::Loaded) | Out-Null
+      } catch { }
+    }
+  }
+}
+
+function Update-PlanChrome {
+  # Tooltips de los botones de plan y tildes del menú "Plan"
+  $p = $script:Plan
+  $name = [string]$script:PlanNames[$p]
+  $tip = "Cambiar plan: Go → Claude → ChatGPT" + [Environment]::NewLine + "Plan actual: $name"
+  try { if ($PlanSwitch) { $PlanSwitch.ToolTip = $tip } } catch { }
+  try { if ($BarPlanSwitch) { $BarPlanSwitch.ToolTip = $tip } } catch { }
+  try { if ($script:MiPlanGo) { $script:MiPlanGo.IsChecked = ($p -eq 'go') } } catch { }
+  try { if ($script:MiPlanClaude) { $script:MiPlanClaude.IsChecked = ($p -eq 'claude') } } catch { }
+  try { if ($script:MiPlanGpt) { $script:MiPlanGpt.IsChecked = ($p -eq 'chatgpt') } } catch { }
+}
+
+function Set-Plan([string]$plan) {
+  # Única rutina de cambio de plan (botón de plan y menú "Plan ▸ OpenCode Go | Claude | ChatGPT")
+  if ($script:PlanOrder -notcontains $plan) { return }
+  if ($plan -eq $script:Plan) { Update-PlanChrome; return }
+  $script:Plan = $plan
+  $script:Settings.plan = $plan
+  Update-PlanChrome
+  Save-Settings
+  Apply-Go
+  try {
+    $win.Dispatcher.BeginInvoke([Action]{ try { Apply-Go } catch { } }, [Windows.Threading.DispatcherPriority]::Loaded) | Out-Null
+  } catch { }
+  if (-not $Demo) {
+    $u = $script:HermesUsage[$plan]
+    if ($null -ne $u -and $null -eq $u.proc -and $u.state -ne 'ok' -and $u.state -ne 'loading') {
+      if (((Get-Date) - $u.lastTry).TotalSeconds -ge 15) { Start-PlanUsage $plan }
+    }
+  }
+}
+function Toggle-Plan {
+  $i = [Array]::IndexOf($script:PlanOrder, $script:Plan)
+  if ($i -lt 0) { $i = 0 }
+  $next = $script:PlanOrder[($i + 1) % $script:PlanOrder.Count]
+  Set-Plan $next
+}
+
+# ---------------------------------------------------------------- modelos activos (tripulación)
+function Start-CrewModels {
+  # Modelos de la última hora por perfil de la tripulación (fallback cuando no hay activos ≤150 s).
+  # Proceso aparte con hermes-spend.py --crew-models; se lanza cada ~60 s como máximo (nunca por tick).
+  $script:HermesLastModelsTry = Get-Date
+  if ($null -ne $script:HermesModelsProc) { return }
+  $py = Find-HermesPython
+  if (-not $py -or -not (Test-Path -LiteralPath $script:HermesSpendPath)) { return }
+  try {
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName = $py
+    $psi.Arguments = '"' + $script:HermesSpendPath + '" --crew-models --active-window=3600'
+    $psi.UseShellExecute = $false
+    $psi.CreateNoWindow = $true
+    $psi.RedirectStandardOutput = $true
+    $psi.RedirectStandardError = $true
+    $psi.WorkingDirectory = $PSScriptRoot
+    $script:HermesModelsProc = [System.Diagnostics.Process]::Start($psi)
+    $script:HermesModelsStarted = Get-Date
+  } catch {
+    $script:HermesModelsProc = $null
+  }
+}
+
+function Check-CrewModelsProc {
+  $p = $script:HermesModelsProc
+  if ($null -eq $p) { return }
+  $now = Get-Date
+  if (-not $p.HasExited) {
+    if (($now - $script:HermesModelsStarted).TotalSeconds -gt 8) {
+      try { $p.Kill() } catch { }
+      try { $p.Dispose() } catch { }
+      $script:HermesModelsProc = $null
+    }
+    return
+  }
+  $txt = ''
+  try { $txt = $p.StandardOutput.ReadToEnd() } catch { $txt = '' }
+  try { [void]$p.StandardError.ReadToEnd() } catch { }
+  try { $p.Dispose() } catch { }
+  $script:HermesModelsProc = $null
+  $obj = $null
+  try { if ($txt) { $obj = ($txt.Trim() | ConvertFrom-Json) } } catch { $obj = $null }
+  if (-not ($obj -and $obj.ok)) { return }
+  $map = @{}
+  if (($obj.PSObject.Properties.Name -contains 'models') -and $null -ne $obj.models) {
+    foreach ($pr in $obj.models.PSObject.Properties) {
+      $slug = [string]$pr.Name
+      if ($script:CrewSlugs -notcontains $slug) { continue }
+      $v = $pr.Value
+      if ($null -eq $v) { continue }
+      $mdl = Get-ModelClean ([string]$v.model)
+      if (-not $mdl) { continue }
+      $last = 0.0
+      try { $last = [double]$v.last } catch { $last = 0.0 }
+      $map[$slug] = @{ model = $mdl; last = $last }
+    }
+  }
+  $script:HermesModelMap = $map
+}
+
+function Get-ActiveModelsList {
+  # Modelos realmente en uso por la tripulación: perfiles activos (≤150 s, validados contra sessions);
+  # si no hay activos, los modelos de la última hora. Deduplicados; read-only, sin spawn.
+  $nowEpoch = ([DateTimeOffset]::UtcNow).ToUnixTimeMilliseconds() / 1000.0
+  $active = @($script:HermesActiveNames | Where-Object { $_ })
+  $items = @()
+  if ($active.Count -gt 0) {
+    foreach ($slug in $active) {
+      $s = [string]$slug
+      if ($script:CrewSlugs -notcontains $s) { continue }
+      $mdl = Get-ModelClean ([string]$script:HermesCrewModel[$s])
+      $last = $nowEpoch
+      if (-not $mdl) {
+        $e = $script:HermesModelMap[$s]
+        if ($null -ne $e) { $mdl = [string]$e.model; $last = [double]$e.last }
+      }
+      if ($mdl) { $items += @{ slug = $s; model = $mdl; last = $last } }
+    }
+  }
+  if ($items.Count -eq 0) {
+    $hour = @()
+    foreach ($slug in @($script:CrewSlugs)) {
+      $e = $script:HermesModelMap[[string]$slug]
+      if ($null -eq $e) { continue }
+      $age = $nowEpoch - [double]$e.last
+      if ($age -lt 0) { $age = 0 }
+      if ($age -gt 3600) { continue }
+      $hour += @{ slug = [string]$slug; model = [string]$e.model; last = [double]$e.last }
+    }
+    $items = @($hour | Sort-Object @{ Expression = { $_['last'] } } -Descending)
+  }
+  $out = @()
+  $seen = @{}
+  foreach ($it in $items) {
+    $mdl = [string]$it.model
+    $key = $mdl.ToLowerInvariant()
+    if ($seen.ContainsKey($key)) {
+      for ($j = 0; $j -lt $out.Count; $j++) {
+        if ([string]$out[$j]['modelKey'] -eq $key) {
+          $out[$j]['slugs'] = @($out[$j]['slugs']) + @([string]$it.slug)
+          break
+        }
+      }
+      continue
+    }
+    $seen[$key] = $true
+    $out += @{
+      modelKey = $key; model = $mdl; short = (Get-ModelShort $mdl)
+      plan = (Get-ModelPlan $mdl); slugs = @([string]$it.slug)
+    }
+  }
+  return @($out)
+}
+
+function Get-ActiveModelsTipText {
+  $list = @($script:ActiveModels)
+  if ($list.Count -eq 0) { return '' }
+  $parts = @()
+  foreach ($m in $list) {
+    $pname = [string]$script:PlanNames[[string]$m.plan]
+    $s = [string]$m.short
+    if (-not $s) { $s = [string]$m.model }
+    $parts += "$s ($pname)"
+  }
+  return ($parts -join ' · ')
+}
+
+function Update-ModelPills {
+  # Pills de modelos activos en la Tarjeta (debajo del modelo actual): máx. 2 + "+N" con tooltip
+  if ($null -eq $ActiveModelsPanel) { return }
+  $ActiveModelsPanel.Children.Clear()
+  $list = @($script:ActiveModels)
+  if ($list.Count -eq 0) {
+    $ActiveModelsPanel.Visibility = [Windows.Visibility]::Collapsed
+    return
+  }
+  $ActiveModelsPanel.Visibility = [Windows.Visibility]::Visible
+  $maxPills = 2
+  $shown = 0
+  foreach ($m in $list) {
+    if ($shown -ge $maxPills) { break }
+    $txt = [string]$m.short
+    if (-not $txt) { $txt = [string]$m.model }
+    $pname = [string]$script:PlanNames[[string]$m.plan]
+    $tip = [string]$m.model + ' · plan ' + $pname
+    $slugs = @($m.slugs)
+    if ($slugs.Count -gt 0) { $tip += ' · ' + ($slugs -join ', ') }
+    $b = New-Object Windows.Controls.Border
+    $b.CornerRadius = New-Object Windows.CornerRadius(9)
+    $b.Height = 19
+    $b.Padding = New-Object Windows.Thickness(8, 0, 8, 0)
+    $b.Margin = New-Object Windows.Thickness(0, 0, 4, 0)
+    $b.Background = Brush ([Windows.Media.Color]::FromRgb(0x1C, 0x26, 0x31))
+    $b.BorderBrush = Brush ([Windows.Media.Color]::FromRgb(0x2F, 0x41, 0x52))
+    $b.BorderThickness = New-Object Windows.Thickness(1)
+    $b.ToolTip = $tip
+    $tb = New-Object Windows.Controls.TextBlock
+    $tb.Text = $txt
+    $tb.FontSize = 10.5
+    $tb.Foreground = Brush ([Windows.Media.Color]::FromRgb(0xAE, 0xBD, 0xCB))
+    $tb.VerticalAlignment = [Windows.VerticalAlignment]::Center
+    $b.Child = $tb
+    [void]$ActiveModelsPanel.Children.Add($b)
+    $shown++
+  }
+  if ($list.Count -gt $shown) {
+    $rest = @()
+    for ($i = $shown; $i -lt $list.Count; $i++) { $rest += ([string]$list[$i].short + ' (' + [string]$script:PlanNames[[string]$list[$i].plan] + ')') }
+    $b2 = New-Object Windows.Controls.Border
+    $b2.CornerRadius = New-Object Windows.CornerRadius(9)
+    $b2.Height = 19
+    $b2.Padding = New-Object Windows.Thickness(8, 0, 8, 0)
+    $b2.Background = Brush ([Windows.Media.Color]::FromRgb(0x1C, 0x26, 0x31))
+    $b2.BorderBrush = Brush ([Windows.Media.Color]::FromRgb(0x2F, 0x41, 0x52))
+    $b2.BorderThickness = New-Object Windows.Thickness(1)
+    $b2.ToolTip = ($rest -join [Environment]::NewLine)
+    $tb2 = New-Object Windows.Controls.TextBlock
+    $tb2.Text = '+' + [string]($list.Count - $shown)
+    $tb2.FontSize = 10.5
+    $tb2.FontWeight = [Windows.FontWeights]::SemiBold
+    $tb2.Foreground = Brush ([Windows.Media.Color]::FromRgb(0xAE, 0xBD, 0xCB))
+    $tb2.VerticalAlignment = [Windows.VerticalAlignment]::Center
+    $b2.Child = $tb2
+    [void]$ActiveModelsPanel.Children.Add($b2)
+  }
+}
+
+function Update-ModelsUi {
+  try { Update-ModelPills } catch { }
+  try { Update-BarBrandTip } catch { }
+  try { Update-RootTip } catch { }
+  # tooltip de cada avatar: su modelo (activo) — refresca también las celdas
+  try {
+    $names = @($script:HermesActiveNames | Where-Object { $_ })
+    $nowEpoch = ([DateTimeOffset]::UtcNow).ToUnixTimeMilliseconds() / 1000.0
+    for ($i = 0; $i -lt $script:CrewCells.Count; $i++) {
+      $slug = [string]$script:CrewCells[$i].meta.slug
+      Set-CrewCell $i ($names -contains $slug) $nowEpoch
+      Set-BarCrewCell $i ($names -contains $slug) $nowEpoch
+    }
+  } catch { }
+}
+
+function Update-ActiveModels {
+  # Recalcular la lista (barato, sin spawn) y repintar solo si cambió (modelos o activos)
+  $list = @(Get-ActiveModelsList)
+  $parts = @()
+  foreach ($m in $list) {
+    $parts += ([string]$m.model + '|' + (@($m.slugs) -join ','))
+  }
+  $sig = (@($script:HermesActiveNames) -join ',') + '::' + ($parts -join ';')
+  if ($sig -eq $script:ActiveModelsSig) { return }
+  $script:ActiveModelsSig = $sig
+  $script:ActiveModels = @($list)
+  Update-ModelsUi
+}
+
+function Update-GoUi {
+  # Pie, tooltips y títulos del bloque de límites según el plan elegido
+  $p = $script:Plan
+  $name = [string]$script:PlanNames[$p]
+  if ($p -eq 'go') {
+    $t = Get-GoStateTexts
+    if ($script:GoState -eq 'ok') { $script:GoShort = ''; $script:GoShortLong = '' }
+    else { $script:GoShort = [string]$t[0]; $script:GoShortLong = [string]$t[1] }
+  } else {
+    $u = $script:HermesUsage[$p]
+    $prov = [string]$script:PlanProviders[$p]
+    $st = if ($null -ne $u) { [string]$u.state } else { 'idle' }
+    if ($st -eq 'ok') { $script:GoShort = ''; $script:GoShortLong = '' }
+    elseif ($st -eq 'loading' -or $st -eq 'idle') {
+      $script:GoShort = "Plan ${name}: consultando…"
+      $script:GoShortLong = "Plan ${name}: consultando límites con hermes usage --json --provider $prov…"
+    } else {
+      $script:GoShort = "Plan ${name}: sin datos"
+      $msg = ''
+      if ($null -ne $u) { $msg = [string]$u.msg }
+      if ($msg) { $script:GoShortLong = "Plan ${name}: sin datos ($msg)" }
+      else { $script:GoShortLong = "Plan ${name}: sin datos — hermes usage --json --provider $prov no devolvió ventanas" }
+    }
+  }
+  $goTip = ((Get-PlanTipLines) -join [Environment]::NewLine)
   $GoTitle.ToolTip = $goTip
   $Meters.ToolTip = $goTip
   Update-Footnote
@@ -1076,20 +1696,43 @@ function Set-BarMeter([string]$kind, $meter) {
   $fill.Width = $w
 }
 function Apply-Go {
-  if ($null -eq $script:Go) {
-    foreach ($k in @('rolling','weekly','monthly')) { Set-Meter $k $null; Set-BarMeter $k $null }
-    $script:Limited = $false
-    Update-GoUi
-    return
+  # Render del bloque de límites del plan elegido (Go / Claude / ChatGPT) en Tarjeta y Barra.
+  # Se adapta a 1-3 filas: las filas sobrantes se colapsan; la Barra centra verticalmente.
+  $view = Get-PlanView
+  $rows = @($view.rows)
+  $p = $script:Plan
+  $script:PlanRows = $rows
+  $script:PlanState = [string]$view.state
+  $script:PlanName = [string]$view.planName
+  $lim = $false
+  foreach ($r in $rows) {
+    if ($null -ne $r.meter -and [bool]$r.meter.limited) { $lim = $true }
   }
-  $script:Limited = [bool]($script:Go.rolling.limited -or $script:Go.weekly.limited -or $script:Go.monthly.limited)
-  Set-Meter 'rolling' $script:Go.rolling
-  Set-Meter 'weekly'  $script:Go.weekly
-  Set-Meter 'monthly' $script:Go.monthly
-  Set-BarMeter 'rolling' $script:Go.rolling
-  Set-BarMeter 'weekly'  $script:Go.weekly
-  Set-BarMeter 'monthly' $script:Go.monthly
+  $script:Limited = $lim
+  try { $GoTitle.Text = [string]$script:PlanTitles[$p] } catch { }
+  try { if ($BarPlanInitial) { $BarPlanInitial.Text = [string]$script:PlanInitials[$p] } } catch { }
+  for ($i = 0; $i -lt 3; $i++) {
+    $k = $script:PlanKinds[$i]
+    $rowEl = $script:MeterRows[$i]
+    $barEl = $script:BarRows[$i]
+    if ($i -lt $rows.Count) {
+      if ($rowEl) { $rowEl.Visibility = [Windows.Visibility]::Visible }
+      if ($barEl) { $barEl.Visibility = [Windows.Visibility]::Visible }
+      $isLast = ($i -eq ($rows.Count - 1))
+      if ($rowEl) { try { $rowEl.Margin = New-Object Windows.Thickness(0, 0, 0, $(if ($isLast) { 0 } else { 9 })) } catch { } }
+      if ($script:MeterLabelEls[$i]) { $script:MeterLabelEls[$i].Text = [string]$rows[$i].labelLong }
+      if ($script:BarLabelEls[$i]) { $script:BarLabelEls[$i].Text = [string]$rows[$i].labelShort }
+      Set-Meter $k $rows[$i].meter
+      Set-BarMeter $k $rows[$i].meter
+    } else {
+      if ($rowEl) { $rowEl.Visibility = [Windows.Visibility]::Collapsed }
+      if ($barEl) { $barEl.Visibility = [Windows.Visibility]::Collapsed }
+      Set-Meter $k $null
+      Set-BarMeter $k $null
+    }
+  }
   Update-GoUi
+  try { Set-Status } catch { }
 }
 
 # ---------------------------------------------------------------- data
@@ -1549,6 +2192,10 @@ function Update-RootTip {
       if ($tip) { $tip = $tip + [Environment]::NewLine + [Environment]::NewLine + $h } else { $tip = $h }
     }
   }
+  $am = Get-ActiveModelsTipText
+  if ($am) {
+    if ($tip) { $tip = $tip + [Environment]::NewLine + "Modelos activos: $am" } else { $tip = "Modelos activos: $am" }
+  }
   if ($tip) { $Root.ToolTip = $tip } else { $Root.ToolTip = $null }
 }
 
@@ -1714,6 +2361,15 @@ function Get-CrewCellTip($m, [bool]$active, [double]$nowEpoch) {
     $lease = $script:HermesCrewLease[[string]$m.slug]
     if ($null -ne $lease -and $nowEpoch -lt [double]$lease.until) {
       $tip += " (trabajando hace $(Fmt-Duration ($nowEpoch - [double]$lease.since)))"
+    }
+    $mdl = Get-ModelClean ([string]$script:HermesCrewModel[[string]$m.slug])
+    if (-not $mdl) {
+      $e = $script:HermesModelMap[[string]$m.slug]
+      if ($null -ne $e) { $mdl = [string]$e.model }
+    }
+    if ($mdl) {
+      $short = Get-ModelShort $mdl
+      if ($short) { $tip += " · modelo $short" }
     }
     return $tip
   }
@@ -2103,6 +2759,11 @@ function Check-CrewValidation {
   if ($obj.PSObject.Properties.Name -contains 'lastDesc' -and $null -ne $obj.lastDesc) {
     foreach ($pr in $obj.lastDesc.PSObject.Properties) { $descMap[[string]$pr.Name] = [string]$pr.Value }
   }
+  # modelo de la sesion mas reciente por perfil (models): alimenta "modelos activos" y el tooltip del avatar
+  $modelMap = @{}
+  if ($obj.PSObject.Properties.Name -contains 'models' -and $null -ne $obj.models) {
+    foreach ($pr in $obj.models.PSObject.Properties) { $modelMap[[string]$pr.Name] = Get-ModelClean ([string]$pr.Value) }
+  }
   $leaseMap = @{}
   if ($obj.PSObject.Properties.Name -contains 'leases' -and $null -ne $obj.leases) {
     foreach ($pr in $obj.leases.PSObject.Properties) {
@@ -2120,6 +2781,7 @@ function Check-CrewValidation {
     }
     if ($descMap.ContainsKey($slug)) { $script:HermesCrewDesc[$slug] = [string]$descMap[$slug] }
     if ($leaseMap.ContainsKey($slug)) { $script:HermesCrewLease[$slug] = $leaseMap[$slug] }
+    if ($modelMap.ContainsKey($slug) -and $modelMap[$slug]) { $script:HermesCrewModel[$slug] = [string]$modelMap[$slug] }
     $ok = ($null -ne $last -and ($nowEpoch - $last) -le $win)
     if ($ok) {
       $script:HermesCrewLast[$slug] = @{ sig = $sig; last = $last; ok = $true; fails = 0; at = $now }
@@ -2170,7 +2832,10 @@ function Update-HermesLiveNames {
       foreach ($k in @($script:HermesCrewLast.Keys)) {
         if (-not $cands.ContainsKey([string]$k)) { $stale += [string]$k }
       }
-      foreach ($k in $stale) { $script:HermesCrewLast.Remove($k) }
+      foreach ($k in $stale) {
+        $script:HermesCrewLast.Remove($k)
+        if ($script:HermesCrewModel.ContainsKey([string]$k)) { $script:HermesCrewModel.Remove([string]$k) }
+      }
       # candidatos que necesitan consulta: mtime nuevo sin validar, fallo con reintento
       # pendiente, o perfil activo cuya ultima actividad validada esta por expirar (~120 s).
       # La revalidacion por cercania de expiracion NO corre por tick: se hace como maximo
@@ -2355,7 +3020,7 @@ $BarRoot.Add_MouseLeftButtonDown({
   }
 })
 
-# Vistas: Tarjeta (460 x ~517, spec v3) | Barra compacta EN la barra de tareas (560 x ~44, spec v4c).
+# Vistas: Tarjeta (460 x ~517, spec v3) | Barra compacta EN la barra de tareas (600 x ~44, spec v4c).
 # La Barra se apoya sobre la franja de la barra de tareas (Topmost reafirmado con SetWindowPos), centrada
 # verticalmente; por defecto en el hueco libre a la izquierda de la bandeja:
 #   left = WorkArea.Right - ancho - margenBandeja (default 240 DIP) · top = borde superior de la barra de tareas
@@ -2364,7 +3029,8 @@ $BarRoot.Add_MouseLeftButtonDown({
 $script:ApplyingLayout = $false
 $script:BarDragging = $false
 $script:BarExStyleApplied = $false
-$script:BarWidth = 560
+# ancho de la Barra compacta: 600 DIP (máx. permitido) para el botón de plan al lado de ⇄ y la inicial del plan
+$script:BarWidth = 600
 function Get-WorkAreaDips { return [Windows.SystemParameters]::WorkArea }
 function Get-TaskbarGeom {
   # Franja de la barra de tareas del monitor primario, en DIP (SystemParameters ya devuelve DIP).
@@ -2392,7 +3058,7 @@ function Get-TaskbarGeom {
   return $g
 }
 function Get-BarCompactMetrics {
-  # Alto = alto real de la barra de tareas - 4 DIP (44 con una barra de 48), acotado a 40..60; ancho 560 (<= 600).
+  # Alto = alto real de la barra de tareas - 4 DIP (44 con una barra de 48), acotado a 40..60; ancho 600 (<= 600).
   # Sin barra inferior (oculta/arriba/de costado) -> 42 DIP flotando arriba del WorkArea.
   $tb = Get-TaskbarGeom
   $h = 42.0
@@ -2664,6 +3330,21 @@ $BarViewSwitch.Add_MouseLeftButtonUp({
 })
 $BarViewSwitch.Add_MouseEnter({ Set-ViewSwitchVisualTo $BarViewSwitch $BarViewIconCanvas $true $true })
 $BarViewSwitch.Add_MouseLeave({ Set-ViewSwitchVisualTo $BarViewSwitch $BarViewIconCanvas $false $true })
+# botón de PLAN (Tarjeta: arriba de ⇄; Barra: al lado de ⇄): mismo estilo/tamaño, rota Go → Claude → ChatGPT
+$PlanSwitch.Add_MouseLeftButtonDown({ $_.Handled = $true })
+$PlanSwitch.Add_MouseLeftButtonUp({
+  $_.Handled = $true
+  Toggle-Plan
+})
+$PlanSwitch.Add_MouseEnter({ Set-ViewSwitchVisualTo $PlanSwitch $PlanIconCanvas $true $false })
+$PlanSwitch.Add_MouseLeave({ Set-ViewSwitchVisualTo $PlanSwitch $PlanIconCanvas $false $false })
+$BarPlanSwitch.Add_MouseLeftButtonDown({ $_.Handled = $true })
+$BarPlanSwitch.Add_MouseLeftButtonUp({
+  $_.Handled = $true
+  Toggle-Plan
+})
+$BarPlanSwitch.Add_MouseEnter({ Set-ViewSwitchVisualTo $BarPlanSwitch $BarPlanIconCanvas $true $true })
+$BarPlanSwitch.Add_MouseLeave({ Set-ViewSwitchVisualTo $BarPlanSwitch $BarPlanIconCanvas $false $true })
 # foco visible del botón ⇄ de la Barra (v4h §4.5): borde #EBD5A4 de 2 DIP, radio 8
 $BarViewSwitch.Focusable = $true
 $BarViewSwitch.Add_GotKeyboardFocus({
@@ -2686,6 +3367,16 @@ $script:MiViewBar = [Windows.Controls.MenuItem]::new(); $script:MiViewBar.Header
 $script:MiViewBar.Add_Click({ Set-View 'bar' })
 [void]$miView.Items.Add($script:MiViewCard)
 [void]$miView.Items.Add($script:MiViewBar)
+$miPlan = [Windows.Controls.MenuItem]::new(); $miPlan.Header = 'Plan'
+$script:MiPlanGo = [Windows.Controls.MenuItem]::new(); $script:MiPlanGo.Header = 'OpenCode Go'; $script:MiPlanGo.IsCheckable = $true; $script:MiPlanGo.IsChecked = ($script:Plan -eq 'go')
+$script:MiPlanGo.Add_Click({ Set-Plan 'go' })
+$script:MiPlanClaude = [Windows.Controls.MenuItem]::new(); $script:MiPlanClaude.Header = 'Claude'; $script:MiPlanClaude.IsCheckable = $true; $script:MiPlanClaude.IsChecked = ($script:Plan -eq 'claude')
+$script:MiPlanClaude.Add_Click({ Set-Plan 'claude' })
+$script:MiPlanGpt = [Windows.Controls.MenuItem]::new(); $script:MiPlanGpt.Header = 'ChatGPT'; $script:MiPlanGpt.IsCheckable = $true; $script:MiPlanGpt.IsChecked = ($script:Plan -eq 'chatgpt')
+$script:MiPlanGpt.Add_Click({ Set-Plan 'chatgpt' })
+[void]$miPlan.Items.Add($script:MiPlanGo)
+[void]$miPlan.Items.Add($script:MiPlanClaude)
+[void]$miPlan.Items.Add($script:MiPlanGpt)
 $script:MiAnchor = [Windows.Controls.MenuItem]::new(); $script:MiAnchor.Header = 'Anclar sobre la barra de tareas'; $script:MiAnchor.IsCheckable = $true; $script:MiAnchor.IsChecked = [bool]$script:Settings.barAnchor
 $script:MiAnchor.Add_Click({ Set-BarAnchor ([bool]$script:MiAnchor.IsChecked) })
 $miCollapse = [Windows.Controls.MenuItem]::new(); $miCollapse.Header = 'Colapsar / expandir (doble clic)'
@@ -2708,19 +3399,31 @@ $miCopy.Add_Click({
   }
   $hermesLine = 'Hermes hoy: sin datos'
   if ($script:HermesSpendOk) { $hermesLine = "Hermes hoy: $(Fmt-Tokens $script:HermesTodayTokens) tok" }
+  $planRowsTxt = @()
+  $prs = @($script:PlanRows)
+  for ($i = 0; $i -lt $prs.Count; $i++) {
+    $k = [string]$prs[$i].kind
+    if ($script:Pcts[$k]) { $planRowsTxt += ("$([string]$prs[$i].labelLong): $($script:Pcts[$k].Text)") }
+  }
+  if ($planRowsTxt.Count -eq 0) { $planRowsTxt = @('sin datos') }
+  $planLine = "$([string]$script:PlanTitles[$script:Plan]): $($planRowsTxt -join '  ')"
+  $modelsTxt = Get-ActiveModelsTipText
   $txt = @(
     "Sesión: $($SessionTokens.Text) ($($SessionCost.Text))",
     "Hoy: $($TodayTokens.Text) ($($TodayCost.Text))",
-    "Go 5h: $($script:Pcts['rolling'].Text)  Semana: $($script:Pcts['weekly'].Text)  Mes: $($script:Pcts['monthly'].Text)",
+    $planLine,
+    $(if ($modelsTxt) { "Modelos activos: $modelsTxt" } else { $null }),
     "Tripulación: $crewTxt",
     $hermesLine
-  ) -join [Environment]::NewLine
+  ) | Where-Object { $_ } | ForEach-Object { $_ }
+  $txt = (@($txt)) -join [Environment]::NewLine
   try { [Windows.Clipboard]::SetText($txt) } catch { }
 })
 $miQuit = [Windows.Controls.MenuItem]::new(); $miQuit.Header = 'Salir'
 $miQuit.Add_Click({ $win.Close() })
 [void]$ctx.Items.Add($miTop)
 [void]$ctx.Items.Add($miView)
+[void]$ctx.Items.Add($miPlan)
 [void]$ctx.Items.Add($script:MiAnchor)
 [void]$ctx.Items.Add([Windows.Controls.Separator]::new())
 [void]$ctx.Items.Add($miCollapse)
@@ -2785,6 +3488,17 @@ $win.Add_LocationChanged({
   }
 })
 $win.Add_Closed({
+  try {
+    foreach ($pp in @('claude', 'chatgpt')) {
+      $u = $script:HermesUsage[$pp]
+      if ($null -ne $u -and $null -ne $u.proc) { Stop-PlanProc $u $true }
+    }
+  } catch { }
+  try {
+    $mp = $script:HermesModelsProc
+    $script:HermesModelsProc = $null
+    if ($null -ne $mp) { if (-not $mp.HasExited) { $mp.Kill() }; $mp.Dispose() }
+  } catch { }
   Save-Settings
   if ($script:Tray) { $script:Tray.Visible = $false; $script:Tray.Dispose() }
   if ($script:App) { $script:App.Shutdown() }
@@ -2820,13 +3534,25 @@ $timer.Add_Tick({
       if (($script:Tick % 15) -eq 0 -or ((Get-Date) - $script:LastToday).TotalSeconds -ge 15) { Update-Today }
       if ($null -eq $script:GoTask -and ((Get-Date) - $script:LastGo).TotalSeconds -ge 60) { Start-GoFetch }
       Check-GoTask
+      Check-PlanUsage
+      foreach ($pp in @('claude', 'chatgpt')) {
+        $u = $script:HermesUsage[$pp]
+        if ($null -eq $u -or $null -ne $u.proc) { continue }
+        $every = if ($script:Plan -eq $pp) { $script:PlanVisibleEveryS } else { $script:PlanHiddenEveryS }
+        $due = ($u.lastTry -eq [DateTime]::MinValue) -or (((Get-Date) - $u.lastTry).TotalSeconds -ge $every)
+        if ($due) { Start-PlanUsage $pp }
+      }
       if (((Get-Date) - $script:HermesLastPoll).TotalSeconds -ge 5) { Update-HermesActivity }
       if (((Get-Date) - $script:HermesLastLive).TotalSeconds -ge $script:HermesLiveIntervalS) {
         if (Update-HermesLiveNames) { Update-HermesUi }
       }
       Check-HermesSpend
       if ($null -eq $script:HermesSpendProc -and ((Get-Date) - $script:HermesLastSpendTry).TotalSeconds -ge 60) { Start-HermesSpend }
+      Check-CrewModelsProc
+      if ($null -eq $script:HermesModelsProc -and ((Get-Date) - $script:HermesLastModelsTry).TotalSeconds -ge $script:HermesModelsEveryS) { Start-CrewModels }
     }
+    # modelos activos: barato cada tick (sin spawn); solo repinta si cambió (modelos o activos)
+    Update-ActiveModels
 
     # Barra compacta: reafirmar Topmost cada 2 s (que la barra de tareas no la tape) y reacomodar si
     # cambió el alto de la barra de tareas / la resolución (sin spawn ni animaciones)
@@ -2856,11 +3582,22 @@ $timer.Add_Tick({
       $activeNow = @($script:HermesActiveNames | Where-Object { $_ })
       $ws = $null
       if ($activeNow.Count -gt 0) { $ws = Get-CrewWorkSince $nowEpoch $activeNow }
+      $pw = @()
+      foreach ($r in @($script:PlanRows)) {
+        $pv = $null
+        if ($null -ne $r.meter) { try { $pv = [Math]::Round([double]$r.meter.percent, 1) } catch { $pv = $null } }
+        $pw += [ordered]@{ label = [string]$r.labelLong; percent = $pv }
+      }
+      $amNames = @()
+      foreach ($m in @($script:ActiveModels)) { $amNames += [string]$m.short }
       [ordered]@{
         left = [Math]::Round($p.X); top = [Math]::Round($p.Y)
         width = [Math]::Round($win.ActualWidth); height = [Math]::Round($win.ActualHeight)
         visible = $win.IsVisible; online = $script:Online; busy = $script:Busy
         view = $script:View
+        plan = $script:Plan
+        planWindows = @($pw)
+        activeModels = @($amNames)
         goSource = $script:GoSource; goState = $script:GoState
         sesId = $script:CurSessionId; sesTok = [Math]::Round($script:CurSessionTokens)
         baseId = $script:TodayBaseId; baseTok = [Math]::Round($script:TodayBaseSessionTokens)
@@ -2877,7 +3614,7 @@ $timer.Add_Tick({
         hermesText = $script:HermesText
         workLegend = $script:HermesWorkLegendText
         workSince = if ($null -ne $ws) { [Math]::Round([double]$ws, 0) } else { $null }
-      } | ConvertTo-Json -Compress | Set-Content $script:StatePath -Encoding UTF8
+      } | ConvertTo-Json -Compress -Depth 4 | Set-Content $script:StatePath -Encoding UTF8
     } catch { }
     }
   } catch {
@@ -2930,6 +3667,27 @@ if ($Demo) {
     'robin-control'     = @{ since = $nowEpoch - 55;  until = $nowEpoch + 6000 }
   }
   $script:HermesCrewDesc = @{}
+  # -Demo: datos falsos para los 3 planes y 2 modelos (Go ya cargado arriba)
+  $script:HermesUsage['claude'].state = 'ok'
+  $script:HermesUsage['claude'].windows = @(
+    @{ labelLong = 'Sesión'; labelShort = 'Ses'; kind = 'rolling'; percent = 20.0; limited = $false; resetsAt = $now.AddHours(3).ToString('o') },
+    @{ labelLong = 'Semana'; labelShort = 'Sem'; kind = 'weekly'; percent = 81.0; limited = $false; resetsAt = $now.AddDays(3).ToString('o') }
+  )
+  $script:HermesUsage['chatgpt'].state = 'ok'
+  $script:HermesUsage['chatgpt'].planName = 'Free'
+  $script:HermesUsage['chatgpt'].windows = @(
+    @{ labelLong = 'Sesión'; labelShort = 'Ses'; kind = 'rolling'; percent = 100.0; limited = $true; resetsAt = $now.AddDays(8).ToString('o') }
+  )
+  $script:HermesCrewModel = @{
+    'luffy-orquestador' = 'claude-opus-5-5[1m]'
+    'zoro-dev'          = 'deepseek-v4.1-flash'
+    'robin-control'     = 'deepseek-v4.1-flash'
+  }
+  $script:HermesModelMap = @{
+    'luffy-orquestador' = @{ model = 'claude-opus-5-5[1m]'; last = $nowEpoch - 40 }
+    'zoro-dev'          = @{ model = 'deepseek-v4.1-flash'; last = $nowEpoch - 5 }
+    'robin-control'     = @{ model = 'deepseek-v4.1-flash'; last = $nowEpoch - 55 }
+  }
   Update-HermesUi
   Set-Online $true
   Apply-Go
@@ -2942,6 +3700,9 @@ if ($Demo) {
   Update-HermesActivity
   Start-HermesSpend
 }
+# render inicial del plan elegido + tildes/tooltips del selector de plan (Go por defecto)
+Apply-Go
+Update-PlanChrome
 $timer.Start()
 
 $app = [Windows.Application]::new()
